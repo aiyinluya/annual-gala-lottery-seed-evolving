@@ -1727,7 +1727,31 @@
       syncBallsFromEmployees();
     }
 
+    fitStage();
     dataDirty = false;
+  }
+
+  // 让扭蛋机按可用高度自动缩放，任何窗口高度下都不会把奖品卡片和底部栏挤出屏幕
+  function fitStage() {
+    var layout = doc.querySelector('.stage-layout');
+    if (!layout || !dom.gumballMachine) { return; }
+    dom.gumballMachine.style.width = '';
+    if (win.innerWidth <= 1100 || isAdminView()) { return; }
+
+    var avail = layout.clientHeight;
+    var chamber = doc.getElementById('glass-chamber');
+    if (!avail || !chamber) { return; }
+
+    var total = dom.gumballMachine.offsetHeight;
+    if (total <= avail) { return; }
+
+    var chrome = total - chamber.offsetHeight;
+    var ratio = chamber.offsetWidth / Math.max(1, chamber.offsetHeight);
+    var target = Math.floor((avail - chrome - 4) * ratio);
+    if (target < 300) { target = 300; }
+    if (target < dom.gumballMachine.offsetWidth) {
+      dom.gumballMachine.style.width = target + 'px';
+    }
   }
 
   function switchPrize(direction) {
@@ -1842,7 +1866,7 @@
   }
 
   function resetTransientVisuals() {
-    dom.gumballMachine.classList.remove('is-spinning', 'is-slowing', 'is-revealing');
+    dom.gumballMachine.classList.remove('is-spinning', 'is-slowing', 'is-revealing', 'is-releasing');
     dom.stageView.classList.remove('is-grand');
 
     dom.winnerSpotlight.classList.remove('is-visible');
@@ -1856,6 +1880,9 @@
     dom.trackBall.style.transform = '';
     dom.chuteTrack.classList.remove('is-rolling');
     clearNode(dom.winnerExit);
+    dom.winnerExit.style.left = '';
+    dom.winnerExit.style.right = '';
+    dom.winnerExit.style.bottom = '';
 
     dom.stageTicket.classList.remove('is-printed');
     dom.stageTicket.hidden = true;
@@ -2113,10 +2140,11 @@
     audioBell();
 
     if (revealIndex < winners.length) {
-      revealNameTimer = win.setTimeout(appendNextRevealName, 350);
+      var total = winners.length;
+      revealNameTimer = win.setTimeout(appendNextRevealName, total > 6 ? 240 : (total > 2 ? 320 : 380));
     } else {
       revealNameTimer = 0;
-      setPhaseTimer('revealFinish', openWinnerModal, 800);
+      setPhaseTimer('revealFinish', openWinnerModal, 780);
     }
   }
 
@@ -2125,33 +2153,81 @@
     if (phase !== 'revealing' && phase !== 'ticket') { return; }
 
     dom.trackBall.hidden = true;
+    dom.chuteTrack.classList.remove('is-rolling');
+    dom.gumballMachine.classList.remove('is-releasing');
     showExitEgg();
   }
 
   function showExitEgg() {
     if (phase !== 'revealing' && phase !== 'ticket') { return; }
 
+    var firstWinner = (currentRound && currentRound.winners && currentRound.winners[0]) || {};
+    var firstName = firstWinner.empName || firstWinner.name || '';
+    var label = firstName ? firstName.substr(0, 1) : '蛋';
+    var color = prizeColor(currentRound && currentRound.prize);
+
     clearNode(dom.winnerExit);
     var egg = doc.createElement('div');
-    egg.className = 'exit-egg';
+    egg.className = 'exit-egg is-landed';
+    egg.textContent = label;
+    egg.style.background = color.main;
+    egg.style.color = color.ink;
+
+    var burst = doc.createElement('div');
+    burst.className = 'exit-burst';
+    egg.appendChild(burst);
     dom.winnerExit.appendChild(egg);
 
     void egg.offsetWidth;
     egg.classList.add('is-cracked');
     audioCrack();
 
+    setPhaseTimer('eggReveal', showRevealNames, 320);
+
     setPhaseTimer('eggRemove', function () {
       if (egg.parentNode) { egg.parentNode.removeChild(egg); }
-    }, 900);
+    }, 2400);
+  }
+
+  // 中奖球落地开花后，再在玻璃仓里逐位揭晓中奖人
+  function showRevealNames() {
+    if (phase !== 'revealing' || !currentRound) { return; }
+
+    setText(dom.machineStatusText, '好运揭晓');
+    setText(dom.revealKicker, '本轮中奖');
+    clearNode(dom.revealGrid);
+
+    dom.revealLayer.hidden = false;
+    dom.revealLayer.classList.remove('is-visible');
+    void dom.revealLayer.offsetWidth;
+    dom.revealLayer.classList.add('is-visible');
+
+    audioPop();
+    appendNextRevealName();
+  }
+
+  // 落球点贴在扭蛋机底座右侧，球滚出轨道后就在机器旁落地
+  function positionWinnerExit() {
+    var stage = $('machine-stage');
+    var sr;
+    var mr;
+    if (!stage || !dom.gumballMachine) { return; }
+    sr = stage.getBoundingClientRect();
+    mr = dom.gumballMachine.getBoundingClientRect();
+    dom.winnerExit.style.right = 'auto';
+    dom.winnerExit.style.left = Math.round(mr.right - sr.left + 8) + 'px';
+    dom.winnerExit.style.bottom = '22px';
   }
 
   function rollTrackBall() {
     if (!currentRound) { return; }
 
+    positionWinnerExit();
+
     var winners = currentRound.winners;
     var firstWinner = winners[0] || {};
     var firstName = firstWinner.empName || firstWinner.name || '';
-    var label = firstName ? firstName.substr(0, 1) : '蛋';
+    var label = firstName ? firstName.substr(0, 1) : '?';
     var color = prizeColor(currentRound.prize);
 
     dom.trackBall.hidden = false;
@@ -2163,14 +2239,30 @@
     dom.chuteTrack.classList.remove('is-rolling');
     void dom.chuteTrack.offsetWidth;
     dom.chuteTrack.classList.add('is-rolling');
+    dom.gumballMachine.classList.add('is-releasing');
 
     var runId = ++trackRunId;
     var trackWidth = dom.chuteTrack.clientWidth || 300;
-    var trackHeight = dom.chuteTrack.clientHeight || 90;
-    var ballWidth = dom.trackBall.offsetWidth || 44;
-    var dx = Math.max(100, trackWidth - ballWidth - 20);
-    var dy = Math.max(34, Math.min(110, trackHeight * 0.58 || 58));
+    var ballWidth = dom.trackBall.offsetWidth || 54;
+
+    // 计算从轨道起点到落球点的真实位移（轨道本身旋转了 6.5°，需要换算到局部坐标）
+    var ballRect = dom.trackBall.getBoundingClientRect();
+    var exitRect = dom.winnerExit.getBoundingClientRect();
+    var screenDx = (exitRect.left + exitRect.width / 2) - (ballRect.left + ballRect.width / 2);
+    var screenDy = (exitRect.top + exitRect.height / 2) - (ballRect.top + ballRect.height / 2);
+    var angle = 6.5 * Math.PI / 180;
+    var dx = Math.round(screenDx * Math.cos(angle) + screenDy * Math.sin(angle));
+    var dy = Math.round(-screenDx * Math.sin(angle) + screenDy * Math.cos(angle));
+    var rollDx = Math.max(80, trackWidth - ballWidth - 10);
     var finished = false;
+
+    // 滚动时每小段给一声轻响，滚完落地前再“咚”一下
+    audioPop();
+    [260, 520, 760].forEach(function (delay) {
+      setPhaseTimer('rollTick' + delay, function () {
+        if (phase === 'revealing' && runId === trackRunId) { audioClick(); }
+      }, delay);
+    });
 
     function finishOnce() {
       if (finished || runId !== trackRunId) { return; }
@@ -2182,12 +2274,16 @@
     if (dom.trackBall.animate) {
       try {
         trackAnimation = dom.trackBall.animate([
-          { transform: 'translate3d(0, 0, 0) rotate(0deg)', offset: 0 },
-          { transform: 'translate3d(' + (dx * 0.52) + 'px, ' + (dy * 0.28) + 'px, 0) rotate(180deg)', offset: 0.58 },
-          { transform: 'translate3d(' + dx + 'px, ' + dy + 'px, 0) rotate(360deg)', offset: 1 }
+          { transform: 'translate3d(0, 6px, 0) rotate(0deg) scale(.4)', opacity: 0, offset: 0, easing: 'cubic-bezier(.2,1.4,.4,1)' },
+          { transform: 'translate3d(6px, 0, 0) rotate(40deg) scale(1)', opacity: 1, offset: 0.09, easing: 'linear' },
+          { transform: 'translate3d(' + Math.round(rollDx * 0.55) + 'px, 2px, 0) rotate(280deg) scale(1)', offset: 0.34, easing: 'linear' },
+          { transform: 'translate3d(' + rollDx + 'px, 1px, 0) rotate(520deg) scale(1)', offset: 0.55, easing: 'ease-out' },
+          { transform: 'translate3d(' + (rollDx + 8) + 'px, -10px, 0) rotate(570deg) scale(1)', offset: 0.63, easing: 'cubic-bezier(.5,0,.8,.6)' },
+          { transform: 'translate3d(' + dx + 'px, ' + dy + 'px, 0) rotate(700deg) scale(1.18, .8)', offset: 0.84, easing: 'cubic-bezier(.2,.8,.3,1)' },
+          { transform: 'translate3d(' + dx + 'px, ' + (dy - 30) + 'px, 0) rotate(730deg) scale(1)', offset: 0.92, easing: 'ease-in' },
+          { transform: 'translate3d(' + dx + 'px, ' + dy + 'px, 0) rotate(740deg) scale(1.1, .9)', offset: 1 }
         ], {
-          duration: 700,
-          easing: 'cubic-bezier(.3,.7,.4,1)',
+          duration: 1680,
           fill: 'forwards'
         });
         trackAnimation.onfinish = finishOnce;
@@ -2197,8 +2293,8 @@
     }
 
     if (!trackAnimation) {
-      dom.trackBall.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) rotate(360deg)';
-      setPhaseTimer('trackFallback', finishOnce, 700);
+      dom.trackBall.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) rotate(740deg)';
+      setPhaseTimer('trackFallback', finishOnce, 1680);
     }
   }
 
@@ -2211,28 +2307,24 @@
 
     dom.gumballMachine.classList.remove('is-slowing');
     dom.gumballMachine.classList.add('is-revealing');
-    setText(dom.machineStatusText, '中奖球滚出来啦');
-    setText(dom.drawButtonLabel, '揭晓中');
+    setText(dom.machineStatusText, '中奖球要滚出来啦');
+    setText(dom.drawButtonLabel, '开球中');
 
     dom.winnerSpotlight.classList.remove('is-visible');
     setPhaseTimer('spotlightHide', function () {
       dom.winnerSpotlight.hidden = true;
     }, 280);
 
-    setText(dom.revealKicker, '本轮中奖');
+    // 先收起揭晓层：球滚出来、落地开花之后才展示名字
+    dom.revealLayer.classList.remove('is-visible');
+    dom.revealLayer.hidden = true;
     clearNode(dom.revealGrid);
 
     var count = currentRound.winners.length;
-    var layout = layoutForCount(count);
-    dom.revealGrid.setAttribute('data-layout', layout);
-    dom.revealLayer.hidden = false;
-    dom.revealLayer.classList.remove('is-visible');
-    void dom.revealLayer.offsetWidth;
-    dom.revealLayer.classList.add('is-visible');
-
+    dom.revealGrid.setAttribute('data-layout', layoutForCount(count));
     revealIndex = 0;
+
     rollTrackBall();
-    appendNextRevealName();
   }
 
   function buildWinnerCards(winners) {
@@ -2880,6 +2972,14 @@
     });
 
     win.addEventListener('resize', resizeConfetti);
+    var fitTimer = 0;
+    win.addEventListener('resize', function () {
+      if (fitTimer) { return; }
+      fitTimer = win.setTimeout(function () {
+        fitTimer = 0;
+        if (!isAdminView()) { fitStage(); }
+      }, 80);
+    });
     win.addEventListener('hashchange', syncView);
 
     if (win.MutationObserver && doc.body) {

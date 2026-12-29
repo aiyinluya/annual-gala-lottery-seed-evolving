@@ -4826,3 +4826,122 @@ body > svg[width="0"][height="0"] {
   overflow: hidden;
   pointer-events: none;
 }
+/* =========================================================
+   修正：奖品图完整显示（铺满图片区且不裁切）
+   ========================================================= */
+.current-prize-visual {
+  min-height: 0;
+}
+
+#current-prize-image {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 14px 18px 26px;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* =========================================================
+   中奖球滚出扭蛋机：沿出球轨道滚出 → 掉落弹跳 → 落地开壳
+   ========================================================= */
+.track-ball {
+  top: -17px;
+  width: 54px;
+  height: 54px;
+  font-size: 22px;
+  box-shadow: 2px 4px 0 var(--ink), inset -4px -6px 0 rgba(var(--ink-rgb), .14);
+}
+
+.gumball-machine.is-releasing .glass-chamber {
+  animation: release-knock .5s ease both;
+}
+
+.gumball-machine.is-releasing .machine-chute {
+  filter: drop-shadow(0 2px 0 rgba(var(--ink-rgb), .25));
+}
+
+.gumball-machine.is-releasing .chute-track {
+  background: var(--yellow);
+}
+
+.exit-egg.is-landed {
+  box-shadow: 3px 3px 0 var(--ink), inset -4px -5px 0 rgba(var(--ink-rgb), .14);
+  will-change: transform;
+}
+
+.exit-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.exit-burst::before,
+.exit-burst::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border: 4px solid var(--yellow);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.exit-egg.is-cracked .exit-burst::before {
+  animation: exit-ring .62s .38s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+.exit-egg.is-cracked .exit-burst::after {
+  border-color: var(--red);
+  animation: exit-ring .72s .46s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+@keyframes release-knock {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  18% { transform: translate3d(0, 4px, 0) rotate(-.8deg); }
+  42% { transform: translate3d(0, -2px, 0) rotate(.7deg); }
+  68% { transform: translate3d(0, 2px, 0) rotate(-.4deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes exit-ring {
+  0% { opacity: .95; transform: scale(.35); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+/* 落球点改到扭蛋机出球口正下方右侧，球从机器滚出后就在机器旁落地开花 */
+.delivery-area {
+  position: static;
+}
+
+.winner-exit {
+  right: calc(clamp(150px, 12vw, 208px) - 88px);
+  bottom: 28px;
+}
+
+/* 滚球层级：轨道与球必须压在出球口挡板之上，避免被遮住 */
+.chute-track {
+  z-index: 3;
+}
+
+.chute-lip {
+  z-index: 2;
+}
+
+.track-ball {
+  z-index: 4;
+}
+
+/* 出球斜轨整体压在底座之上，滚球全程可见 */
+.machine-chute {
+  z-index: 6;
+}
