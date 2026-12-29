@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-生成年会抽奖系统所需的两份示例 Excel 模板，并输出前端内置演示数据。
-示例数据来源：用户模型 doubao-seed-evolving 产出的年会方案
-  tools/model/output/01-plan.json（主题、奖项、名单、贺词）
-  tools/model/output/02-review.json（可选：润色后的主题/文案与「中奖率」措辞）
+生成年会抽奖系统「零点扭蛋局」的两份示例 Excel 模板，并输出前端内置演示数据。
+示例数据全部来自用户模型 doubao-seed-evolving 的产出：
+  tools/model/output/10-concept.json（全新概念：主题、7 个奖项、108 人名单、贺词）
 运行：python tools/generate_templates.py
 依赖：openpyxl
 """
@@ -21,49 +20,46 @@ IMG_DIR = ROOT / "assets" / "prizes"
 ASSETS_DIR = ROOT / "assets"
 TPL_DIR.mkdir(parents=True, exist_ok=True)
 
-PLAN_PATH = ROOT / "tools" / "model" / "output" / "01-plan.json"
-REVIEW_PATH = ROOT / "tools" / "model" / "output" / "02-review.json"
+CONCEPT_PATH = ROOT / "tools" / "model" / "output" / "10-concept.json"
+CONCEPT = json.loads(CONCEPT_PATH.read_text(encoding="utf-8"))
+THEME = CONCEPT.get("theme", {})
+CONGRATS = CONCEPT.get("congrats", {})
+RATE_COL = "中奖率(%)"
 
-PLAN = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
-REVIEW = json.loads(REVIEW_PATH.read_text(encoding="utf-8")) if REVIEW_PATH.exists() else {}
-THEME = {**PLAN.get("theme", {}), **(REVIEW.get("theme") or {})}
-CONGRATS = {**PLAN.get("congrats", {}), **(REVIEW.get("congrats") or {})}
-WORDING = REVIEW.get("wording") or {}
-RATE_COL = WORDING.get("excelColumn") or "中奖率(%)"
-
-# 奖项等级 -> 从网上找到并下载到 assets/prizes 的官方产品图
+# 奖项等级 -> 从网上找到并下载到 assets/prizes 的产品图
 PRIZE_IMAGES = {
-    "特等奖": "special-macbook-m4.jpg",
-    "一等奖": "first-iphone17pro.jpg",
-    "二等奖": "second-dyson-hd16.jpg",
-    "三等奖": "third-airpods4.jpg",
-    "幸运奖": "lucky-jbl-go4.jpg",
-    "阳光奖": "sunny-xiaomi-powerbank.jpg",
+    "特等奖": "zero-macbook-air-m4.jpg",
+    "一等奖": "zero-iphone16.jpg",
+    "二等奖": "zero-ipad-air-m3.jpg",
+    "三等奖": "zero-dyson-hd16.jpg",
+    "幸运奖": "zero-airpods4.jpg",
+    "周末出逃奖": "zero-instax-mini12.jpg",
+    "阳光奖": "zero-band9.jpg",
 }
 
 PRIZES = [
     {
         "level": p["level"], "name": p["name"], "qty": int(p["qty"]),
-        "perRound": int(p["perRound"]), "weight": p["rate"],
+        "perRound": int(p["perRound"]), "rate": p["rate"],
         "img": PRIZE_IMAGES[p["level"]], "desc": p["desc"],
     }
-    for p in PLAN["prizes"]
+    for p in CONCEPT["prizes"]
 ]
 
 EMPLOYEES = [
-    {"empNo": f"EMP{i:03d}", "name": e["name"], "dept": e["dept"], "note": ""}
-    for i, e in enumerate(PLAN["employees"], start=1)
+    {"empNo": f"ZG{i:03d}", "name": e["name"], "dept": e["dept"], "note": ""}
+    for i, e in enumerate(CONCEPT["employees"], start=1)
 ]
 
-# ---------- 通用样式 ----------
-HEADER_FILL = PatternFill("solid", fgColor="241B4D")
-HEADER_FONT = Font(name="微软雅黑", size=11, bold=True, color="E8C372")
-BODY_FONT = Font(name="微软雅黑", size=10, color="333333")
-TITLE_FONT = Font(name="微软雅黑", size=14, bold=True, color="241B4D")
-TIP_FONT = Font(name="微软雅黑", size=10, color="666666")
+# ---------- 通用样式（奶油纸白 + 深墨绿 + 番茄红） ----------
+HEADER_FILL = PatternFill("solid", fgColor="163B40")
+HEADER_FONT = Font(name="微软雅黑", size=11, bold=True, color="F4EFE4")
+BODY_FONT = Font(name="微软雅黑", size=10, color="163B40")
+TITLE_FONT = Font(name="微软雅黑", size=14, bold=True, color="FF5A45")
+TIP_FONT = Font(name="微软雅黑", size=10, color="444444")
 CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 LEFT = Alignment(horizontal="left", vertical="center", wrap_text=True)
-THIN = Side(style="thin", color="D8D2C4")
+THIN = Side(style="thin", color="CFC6B4")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 
 
@@ -83,8 +79,7 @@ def style_body(ws, nrows, ncols, start_row=2, align=CENTER, row_height=None):
             ws.row_dimensions[r].height = row_height
         for c in range(1, ncols + 1):
             cell = ws.cell(row=r, column=c)
-            if cell.font is None or cell.font.name != "微软雅黑":
-                cell.font = BODY_FONT
+            cell.font = BODY_FONT
             cell.alignment = align
             cell.border = BORDER
 
@@ -147,7 +142,7 @@ def build_prize_xlsx():
         ws.cell(row=r, column=2, value=p["name"])
         ws.cell(row=r, column=3, value=p["qty"])
         ws.cell(row=r, column=4, value=p["perRound"])
-        ws.cell(row=r, column=5, value=p["weight"])
+        ws.cell(row=r, column=5, value=p["rate"])
         ws.cell(row=r, column=7, value="")
         ws.cell(row=r, column=8, value=p["desc"])
         img_path = IMG_DIR / p["img"]
@@ -167,9 +162,9 @@ def build_prize_xlsx():
         "1. 第一行为表头，请勿删除；奖项等级、奖品名称、数量为必填。",
         "2. 奖品图片：用 Excel「插入 → 图片 → 此设备」把图片放到对应行的 F 列附近即可，系统导入时会按所在行自动匹配；支持 PNG/JPG/GIF/WebP。",
         "3. 也可以在 G 列「图片链接」填写图片网址（需现场电脑能访问该网址）；本地嵌入图片优先于链接。",
-        "4. 每轮抽取人数是现场默认值，抽奖时仍可在大屏上临时修改。",
-        f"5. 「{RATE_COL}」只在「随机福袋」模式下使用：系统按各奖项中奖率的比例随机开出下一个奖品（不是每个人中奖的概率）；按奖项逐轮抽取时，所有在场员工机会均等。",
-        "6. 奖品数量抽完后该奖项自动标记完成；允许重复中奖开关在控制台设置，默认同一人只能中一次。",
+        "4. 每轮抽取人数是现场默认值。",
+        f"5. 「{RATE_COL}」只在「随机福袋」模式下使用：系统按各奖项中奖率的比例随机开出下一个奖品（不是每个人中奖的概率）；按奖项逐轮抽取时，每轮所有在场员工机会均等。",
+        "6. 奖品数量抽完后该奖项自动标记完成；默认同一人只能中一次。",
         "7. 特等奖可在控制台「中奖安排」中指定中奖人，大屏不会显示任何相关标记。",
         "8. 本文件中的奖品均为示例，可替换名称、数量与图片；图片建议使用白底正方形，显示效果最佳。",
     ])
@@ -180,22 +175,24 @@ def build_prize_xlsx():
 
 def emit_default_js(employees):
     data = {
-        "title": THEME.get("title", "年会抽奖"),
-        "subtitle": THEME.get("english", ""),
-        "idleText": THEME.get("idle", ""),
-        "closingText": THEME.get("closing", ""),
+        "theme": {
+            "title": THEME.get("title", ""),
+            "english": THEME.get("english", ""),
+            "idle": THEME.get("idle", ""),
+            "closing": THEME.get("closing", ""),
+        },
         "congrats": CONGRATS,
         "employees": employees,
         "prizes": [
             {
                 "level": p["level"], "name": p["name"], "qty": p["qty"],
-                "perRound": p["perRound"], "weight": p["weight"],
+                "perRound": p["perRound"], "rate": p["rate"],
                 "image": f"assets/prizes/{p['img']}", "desc": p["desc"],
             }
             for p in PRIZES
         ],
     }
-    js = "// 由 tools/generate_templates.py 自动生成，首屏内置演示数据\n"
+    js = "// 由 tools/generate_templates.py 自动生成，首屏内置演示数据（零点扭蛋局）\n"
     js += "window.DEFAULT_LOTTERY_DATA = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
     out = ASSETS_DIR / "default-data.js"
     out.write_text(js, encoding="utf-8")

@@ -1,129 +1,298 @@
-/* ============================================================
- * store.js — 数据模型 / 本地持久化 / Excel 导入导出 / 抽奖算法
- * 全局对象：Store、ExcelIO
- * ============================================================ */
 (function () {
   'use strict';
 
-  // 部分浏览器的 HTMLCollection 没有 forEach，统一补齐
-  if (typeof HTMLCollection !== 'undefined' && !HTMLCollection.prototype.forEach) {
-    HTMLCollection.prototype.forEach = Array.prototype.forEach;
-  }
-
-  const STORAGE_KEY = 'annual-gala-lottery-v1';
-  const DEFAULT = window.DEFAULT_LOTTERY_DATA || { title: '年会抽奖', employees: [], prizes: [] };
+  var STORAGE_KEY = 'zero-gumball-lottery-v1';
+  var DEFAULT = window.DEFAULT_LOTTERY_DATA || {};
+  var REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var EXPORT_HEADERS = [
+    '序号', '轮次', '中奖时间', '奖项', '奖品',
+    '姓名', '工号', '部门', '领取签字', '备注'
+  ];
 
   function uid(prefix) {
     return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
-  function nowText() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  function pad2(n) {
+    return String(n).padStart(2, '0');
   }
 
-  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function nowText() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
 
-  /* ---------------- 状态 ---------------- */
+  function timestampName() {
+    var d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+      '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+  }
 
-  function buildDefaultState() {
+  function asText(v) {
+    if (v === undefined || v === null) return '';
+    return String(v);
+  }
+
+  function cleanText(v) {
+    return asText(v).trim();
+  }
+
+  function positiveInt(v, fallback) {
+    var n = Math.floor(Number(v));
+    if (!Number.isFinite(n) || n < 1) n = fallback;
+    if (!Number.isFinite(n) || n < 1) n = 1;
+    return Math.floor(n);
+  }
+
+  function parseRate(v, fallback) {
+    if (typeof v === 'string') {
+      v = v.replace(/[%％]/g, '').trim();
+    }
+    if (v === undefined || v === null || v === '') return fallback;
+    var n = parseFloat(v);
+    if (!Number.isFinite(n) || n < 0) return fallback;
+    return n;
+  }
+
+  function normalizeEmployee(e) {
+    e = e && typeof e === 'object' ? e : {};
+    var empNo = cleanText(e.empNo);
+    var id = cleanText(e.id);
+    if (!id) id = empNo ? 'no_' + empNo : uid('emp');
     return {
-      title: DEFAULT.title || '年会抽奖',
-      subtitle: DEFAULT.subtitle || '',
-      idleText: DEFAULT.idleText || '',
-      closingText: DEFAULT.closingText || '',
-      congrats: DEFAULT.congrats || {},
-      mode: 'tier',                 // tier=按奖项抽取  bag=随机福袋
-      sound: true,
-      excludeWon: true,
-      employees: (DEFAULT.employees || []).map((e) => ({
-        id: e.empNo ? 'no_' + e.empNo : uid('emp'),
-        empNo: e.empNo || '',
-        name: e.name,
-        dept: e.dept || '',
-        note: e.note || '',
-        active: e.active === false ? false : true
-      })),
-      prizes: (DEFAULT.prizes || []).map((p) => ({
-        id: uid('prize'),
-        level: p.level || '奖品',
-        name: p.name || '',
-        qty: Number(p.qty) || 1,
-        perRound: Number(p.perRound) || 1,
-        weight: Number(p.weight) || 1,
-        image: p.image || '',
-        desc: p.desc || ''
-      })),
-      winners: [],
-      roundSeq: 0,
-      fixed: { prizeId: '', level: '', empId: '', empName: '', reserve: false }
+      id: id,
+      empNo: empNo,
+      name: cleanText(e.name),
+      dept: asText(e.dept),
+      note: asText(e.note),
+      active: e.active === false ? false : true
     };
   }
 
-  let state = load();
-  const listeners = [];
-
-  // 把任意来源（本地存储 / 备份文件）的数据补齐字段、纠正类型，避免脏数据导致白屏
-  function normalizeState(parsed) {
-    const base = buildDefaultState();
-    const src = parsed && typeof parsed === 'object' ? parsed : {};
-    const merged = Object.assign({}, base, src);
-    merged.fixed = Object.assign({}, base.fixed, src.fixed || {});
-    if (!Array.isArray(merged.employees)) merged.employees = [];
-    // 旧版本数据没有 active 字段，默认全部参与
-    merged.employees = merged.employees.map((e) => Object.assign({ active: true }, e, {
-      active: e.active === false ? false : true
-    }));
-    if (!Array.isArray(merged.prizes)) merged.prizes = [];
-    if (!Array.isArray(merged.winners)) merged.winners = [];
-    if (!Number.isFinite(merged.roundSeq) || merged.roundSeq < 0) {
-      merged.roundSeq = merged.winners.reduce((m, w) => Math.max(m, Number(w.round) || 0), 0);
-    }
-    if (typeof merged.title !== 'string' || !merged.title.trim()) merged.title = base.title;
-    return merged;
+  function normalizePrize(p) {
+    p = p && typeof p === 'object' ? p : {};
+    return {
+      id: cleanText(p.id) || uid('prize'),
+      level: cleanText(p.level) || '奖品',
+      name: cleanText(p.name),
+      qty: positiveInt(p.qty, 1),
+      perRound: positiveInt(p.perRound, 1),
+      rate: parseRate(p.rate, 1),
+      image: asText(p.image),
+      desc: asText(p.desc)
+    };
   }
 
-  function load() {
+  function normalizeWinner(w) {
+    w = w && typeof w === 'object' ? w : {};
+    var round = Math.floor(Number(w.round));
+    if (!Number.isFinite(round) || round < 0) round = 0;
+    return {
+      id: cleanText(w.id) || uid('win'),
+      round: round,
+      time: asText(w.time),
+      prizeId: asText(w.prizeId),
+      level: asText(w.level),
+      prizeName: asText(w.prizeName),
+      image: asText(w.image),
+      empId: asText(w.empId),
+      empName: asText(w.empName),
+      empNo: asText(w.empNo),
+      dept: asText(w.dept)
+    };
+  }
+
+  function defaultSettings() {
+    var theme = DEFAULT.theme && typeof DEFAULT.theme === 'object' ? DEFAULT.theme : {};
+    return {
+      title: typeof theme.title === 'string' ? theme.title : '零点扭蛋局',
+      subtitle: asText(theme.english),
+      idleMessage: asText(theme.idle),
+      endingMessage: asText(theme.closing),
+      defaultMode: 'tier',
+      removeWinner: true,
+      sound: true
+    };
+  }
+
+  function buildDefaultState() {
+    var employees = Array.isArray(DEFAULT.employees) ? DEFAULT.employees : [];
+    var prizes = Array.isArray(DEFAULT.prizes) ? DEFAULT.prizes : [];
+    return {
+      settings: defaultSettings(),
+      congrats: Object.assign({}, DEFAULT.congrats && typeof DEFAULT.congrats === 'object' ? DEFAULT.congrats : {}),
+      employees: employees.map(normalizeEmployee),
+      prizes: prizes.map(normalizePrize),
+      winners: [],
+      roundSeq: 0,
+      fixed: {
+        prizeId: '',
+        level: '',
+        empId: '',
+        empName: '',
+        lock: false
+      }
+    };
+  }
+
+  function normalizeSettings(src, base) {
+    var s = src && typeof src === 'object' ? src : {};
+    return {
+      title: typeof s.title === 'string' ? s.title : base.title,
+      subtitle: typeof s.subtitle === 'string' ? s.subtitle : base.subtitle,
+      idleMessage: typeof s.idleMessage === 'string' ? s.idleMessage : base.idleMessage,
+      endingMessage: typeof s.endingMessage === 'string' ? s.endingMessage : base.endingMessage,
+      defaultMode: s.defaultMode === 'bag' || s.defaultMode === 'tier' ? s.defaultMode : base.defaultMode,
+      removeWinner: typeof s.removeWinner === 'boolean' ? s.removeWinner : base.removeWinner,
+      sound: typeof s.sound === 'boolean' ? s.sound : base.sound
+    };
+  }
+
+  function maxWinnerRound(winners) {
+    var max = 0;
+    for (var i = 0; i < winners.length; i++) {
+      var r = Number(winners[i].round);
+      if (Number.isFinite(r) && r > max) max = r;
+    }
+    return max;
+  }
+
+  function normalizeState(parsed) {
+    var base = buildDefaultState();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
+
+    var employees;
+    if (Array.isArray(parsed.employees)) {
+      employees = parsed.employees.map(normalizeEmployee);
+    } else if (parsed.employees === undefined) {
+      employees = base.employees;
+    } else {
+      employees = [];
+    }
+
+    var prizes;
+    if (Array.isArray(parsed.prizes)) {
+      prizes = parsed.prizes.map(normalizePrize);
+    } else if (parsed.prizes === undefined) {
+      prizes = base.prizes;
+    } else {
+      prizes = [];
+    }
+
+    var winners = Array.isArray(parsed.winners) ? parsed.winners.map(normalizeWinner) : [];
+    var roundSeq;
+    if (parsed.roundSeq === undefined || parsed.roundSeq === null || parsed.roundSeq === '') {
+      roundSeq = maxWinnerRound(winners);
+    } else {
+      roundSeq = Math.floor(Number(parsed.roundSeq));
+      if (!Number.isFinite(roundSeq) || roundSeq < 0) roundSeq = maxWinnerRound(winners);
+    }
+
+    var congrats = Object.assign({}, base.congrats);
+    var congratsSource = parsed.congrats;
+    if ((!congratsSource || typeof congratsSource !== 'object') &&
+        parsed.settings && typeof parsed.settings === 'object' &&
+        parsed.settings.congrats && typeof parsed.settings.congrats === 'object') {
+      congratsSource = parsed.settings.congrats;
+    }
+    if (congratsSource && typeof congratsSource === 'object') {
+      Object.keys(congratsSource).forEach(function (key) {
+        congrats[key] = asText(congratsSource[key]);
+      });
+    }
+
+    var f = parsed.fixed && typeof parsed.fixed === 'object' ? parsed.fixed : {};
+    return {
+      settings: normalizeSettings(parsed.settings, base.settings),
+      congrats: congrats,
+      employees: employees,
+      prizes: prizes,
+      winners: winners,
+      roundSeq: roundSeq,
+      fixed: {
+        prizeId: asText(f.prizeId),
+        level: asText(f.level),
+        empId: asText(f.empId),
+        empName: asText(f.empName),
+        lock: f.lock === true
+      }
+    };
+  }
+
+  function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return buildDefaultState();
       return normalizeState(JSON.parse(raw));
     } catch (e) {
-      console.warn('读取本地数据失败，使用示例数据', e);
+      console.warn('读取本地数据失败，使用内置示例数据', e);
       return buildDefaultState();
     }
   }
 
-  let saveTimer = null;
-  function save() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+  var state = loadState();
+  var listeners = [];
+  var saveTimer = null;
+
+  function emit() {
+    for (var i = 0; i < listeners.length; i++) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        listeners[i](state);
       } catch (e) {
-        console.error('保存失败（可能是图片过大）', e);
-        if (window.UI) UI.toast('本地存储已满，请减少图片数量或大小', 'error');
+        console.error(e);
       }
-    }, 60);
-    emit();
+    }
   }
-  function saveNow() {
-    clearTimeout(saveTimer);
+
+  function showStorageError(e, message) {
+    console.error('保存失败（可能是图片过大或本地存储已满）', e);
+    if (window.UI && typeof window.UI.toast === 'function') {
+      window.UI.toast(message || '本地存储已满，请减少奖品图片数量或大小后重试', 'error');
+    }
+  }
+
+  function persist() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       return true;
     } catch (e) {
-      console.error('保存失败（可能是图片过大或存储已满）', e);
-      if (window.UI) UI.toast('本地存储已满，本次修改可能无法保存，请减少奖品图片或导出记录后清理', 'error');
+      showStorageError(e);
       return false;
     }
   }
 
-  function emit() {
-    listeners.forEach((fn) => { try { fn(state); } catch (e) { console.error(e); } });
+  function save() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      saveTimer = null;
+      persist();
+      emit();
+    }, 60);
   }
-  function subscribe(fn) { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
+
+  function saveNow() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    var ok = persist();
+    emit();
+    return ok;
+  }
+
+  function subscribe(fn) {
+    if (typeof fn !== 'function') return function () {};
+    listeners.push(fn);
+    return function () {
+      var i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    };
+  }
+
+  function getState() {
+    return state;
+  }
 
   function resetAll() {
     state = buildDefaultState();
@@ -131,159 +300,269 @@
     return state;
   }
 
-  /* ---------------- 查询 ---------------- */
+  function orderedPrizes() {
+    return state.prizes.slice().reverse();
+  }
 
-  function getState() { return state; }
+  function findPrize(prizeId) {
+    for (var i = 0; i < state.prizes.length; i++) {
+      if (state.prizes[i].id === prizeId) return state.prizes[i];
+    }
+    return null;
+  }
 
   function prizeWonCount(prizeId) {
-    return state.winners.filter((w) => w.prizeId === prizeId).length;
+    var count = 0;
+    for (var i = 0; i < state.winners.length; i++) {
+      if (state.winners[i].prizeId === prizeId) count++;
+    }
+    return count;
+  }
+
+  function prizeRemaining(prizeOrId) {
+    var prize;
+    if (prizeOrId && typeof prizeOrId === 'object') {
+      prize = prizeOrId;
+    } else {
+      prize = findPrize(prizeOrId);
+    }
+    if (!prize) return 0;
+    var qty = Number(prize.qty);
+    if (!Number.isFinite(qty)) qty = 0;
+    return Math.max(0, qty - prizeWonCount(prize.id));
   }
 
   function employeeWon(empId) {
-    return state.winners.some((w) => w.empId === empId);
+    for (var i = 0; i < state.winners.length; i++) {
+      if (state.winners[i].empId === empId) return true;
+    }
+    return false;
+  }
+
+  function eligibleCount() {
+    var count = 0;
+    for (var i = 0; i < state.employees.length; i++) {
+      var emp = state.employees[i];
+      if (emp.active === false) continue;
+      if (state.settings.removeWinner && employeeWon(emp.id)) continue;
+      count++;
+    }
+    return count;
   }
 
   function resolveFixedPrize() {
-    const f = state.fixed;
+    var f = state.fixed;
     if (!f) return null;
-    return state.prizes.find((p) => p.id === f.prizeId) ||
-           state.prizes.find((p) => p.level === f.level) || null;
+    var i;
+    if (f.prizeId) {
+      for (i = 0; i < state.prizes.length; i++) {
+        if (state.prizes[i].id === f.prizeId) return state.prizes[i];
+      }
+    }
+    if (f.level) {
+      for (i = 0; i < state.prizes.length; i++) {
+        if (state.prizes[i].level === f.level) return state.prizes[i];
+      }
+    }
+    return null;
   }
+
   function resolveFixedEmployee() {
-    const f = state.fixed;
-    if (!f || !f.empId) return null;
-    return state.employees.find((e) => e.id === f.empId) ||
-           state.employees.find((e) => e.name === f.empName) || null;
+    var f = state.fixed;
+    if (!f) return null;
+    var i;
+    if (f.empId) {
+      for (i = 0; i < state.employees.length; i++) {
+        if (state.employees[i].id === f.empId) return state.employees[i];
+      }
+    }
+    if (f.empName) {
+      for (i = 0; i < state.employees.length; i++) {
+        if (state.employees[i].name === f.empName) return state.employees[i];
+      }
+    }
+    return null;
   }
 
-  /** 当前奖项可参与随机的员工池 */
   function candidatePool(prizeId) {
-    const wonIds = new Set();
-    if (state.excludeWon) state.winners.forEach((w) => wonIds.add(w.empId));
+    var wonIds = {};
+    if (state.settings.removeWinner) {
+      for (var w = 0; w < state.winners.length; w++) {
+        wonIds[state.winners[w].empId] = true;
+      }
+    }
 
-    const f = state.fixed;
-    const lockedReserve = !!(f && f.reserve && f.empId &&
-      f.prizeId !== prizeId && f.level);
-    const fixedPrize = resolveFixedPrize();
-    const reserveForOther = lockedReserve && (!fixedPrize || fixedPrize.id !== prizeId);
+    var f = state.fixed;
+    var reserveOther = false;
+    var lockedEmp = null;
+    if (f && f.lock && (f.prizeId || f.level)) {
+      var fixedPrize = resolveFixedPrize();
+      var isCurrent = fixedPrize ? fixedPrize.id === prizeId : f.prizeId === prizeId;
+      if (!isCurrent) {
+        reserveOther = true;
+        lockedEmp = resolveFixedEmployee();
+      }
+    }
 
-    return state.employees.filter((e) => {
-      if (e.active === false) return false; // 标记为不参与（领导/工作人员/请假等）
-      if (wonIds.has(e.id)) return false;
-      if (reserveForOther && (e.id === f.empId || e.name === f.empName)) return false;
-      return true;
-    });
+    var pool = [];
+    for (var i = 0; i < state.employees.length; i++) {
+      var emp = state.employees[i];
+      if (emp.active === false) continue;
+      if (state.settings.removeWinner && wonIds[emp.id]) continue;
+      if (reserveOther) {
+        if (lockedEmp && emp.id === lockedEmp.id) continue;
+        if (f.empId && emp.id === f.empId) continue;
+        if (f.empName && emp.name === f.empName) continue;
+      }
+      pool.push(emp);
+    }
+    return pool;
   }
 
-  /** 加密安全的无放回抽样（拒绝采样，避免取模偏差） */
+  function cryptoObject() {
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') return window.crypto;
+    if (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') return crypto;
+    return null;
+  }
+
+  function randomUint32() {
+    var c = cryptoObject();
+    if (c) return c.getRandomValues(new Uint32Array(1))[0];
+    return Math.floor(Math.random() * 4294967296);
+  }
+
   function secureSample(arr, k) {
-    const a = arr.slice();
-    k = Math.min(k, a.length);
-    const limit = Math.floor(0xFFFFFFFF / a.length) * a.length;
-    for (let i = a.length - 1; i > 0; i--) {
-      let j;
+    var a = arr.slice();
+    k = Math.min(Math.max(0, Math.floor(k) || 0), a.length);
+    var maxUint = 0x100000000;
+    for (var i = a.length - 1; i > 0; i--) {
+      var range = i + 1;
+      var limit = Math.floor(maxUint / range) * range;
+      var j;
       do {
-        j = crypto.getRandomValues(new Uint32Array(1))[0];
+        j = randomUint32();
       } while (j >= limit);
-      j = j % (i + 1);
-      [a[i], a[j]] = [a[j], a[i]];
+      j = j % range;
+      var tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
     }
     return a.slice(0, k);
   }
 
-  /**
-   * 执行一轮抽奖
-   * @returns {{ok:boolean, winners?:Array, warning?:string, error?:string}}
-   */
   function drawRound(prizeId, count) {
-    const prize = state.prizes.find((p) => p.id === prizeId);
+    var prize = findPrize(prizeId);
     if (!prize) return { ok: false, error: '请先选择奖项' };
 
-    const remaining = prize.qty - prizeWonCount(prizeId);
+    var remaining = prize.qty - prizeWonCount(prize.id);
     if (remaining <= 0) return { ok: false, error: '该奖项已抽完' };
 
-    let need = Math.max(1, Math.floor(count) || 1);
+    var need = Math.floor(Number(count));
+    if (!Number.isFinite(need) || need < 1) need = 1;
     need = Math.min(need, remaining);
 
-    let pool = candidatePool(prizeId);
-    let warning = '';
+    var pool = candidatePool(prize.id);
+    var forcedEmp = null;
+    var warning = '';
+    var f = state.fixed;
 
-    // 内定逻辑
-    let forcedEmp = null;
-    const f = state.fixed;
-    const fixedPrize = resolveFixedPrize();
-    if (f && f.empId && fixedPrize && fixedPrize.id === prize.id) {
-      const emp = resolveFixedEmployee();
-      if (!emp) {
-        warning = '指定的中奖人已不在名单中，本轮按随机抽取。';
-      } else if (emp.active === false) {
-        warning = `指定中奖人「${emp.name}」当前为不参与状态，本轮按随机抽取。`;
-      } else if (state.excludeWon && employeeWon(emp.id)) {
-        warning = `指定中奖人「${emp.name}」已有中奖记录，本轮按随机抽取。`;
-      } else {
-        forcedEmp = emp;
-        if (!pool.some((e) => e.id === emp.id)) pool.push(emp);
+    if (f && f.lock) {
+      var fixedPrize = resolveFixedPrize();
+      var fixedHere = fixedPrize ? fixedPrize.id === prize.id : f.prizeId === prize.id;
+      if (fixedHere) {
+        var emp = resolveFixedEmployee();
+        if (!emp) {
+          warning = '指定的中奖人不存在，本轮按随机抽取。';
+        } else if (emp.active === false) {
+          warning = '指定中奖人「' + emp.name + '」当前为不参与状态，本轮按随机抽取。';
+        } else if (employeeWon(emp.id)) {
+          warning = '指定中奖人「' + emp.name + '」已有中奖记录，本轮按随机抽取。';
+        } else {
+          forcedEmp = emp;
+        }
       }
     }
 
-    if (pool.length === 0) {
+    if (!pool.length) {
       return { ok: false, error: '可参与抽奖的人员不足（可能都已中奖）' };
     }
+
     need = Math.min(need, pool.length);
+    var picked = secureSample(pool, need);
 
-    let picked = secureSample(pool, need);
-
-    if (forcedEmp && need >= 1 && !picked.some((e) => e.id === forcedEmp.id)) {
-      picked[need - 1] = forcedEmp;
-      warning = warning || '';
+    if (forcedEmp && need > 0) {
+      var forcedIndex = -1;
+      for (var p = 0; p < picked.length; p++) {
+        if (picked[p].id === forcedEmp.id) {
+          forcedIndex = p;
+          break;
+        }
+      }
+      if (forcedIndex >= 0) picked.splice(forcedIndex, 1);
+      else picked.pop();
+      picked.push(forcedEmp);
     }
 
-    state.roundSeq += 1;
-    const round = state.roundSeq;
-    const time = nowText();
-    const records = picked.map((emp) => ({
-      id: uid('win'),
-      round,
-      time,
-      prizeId: prize.id,
-      level: prize.level,
-      prizeName: prize.name,
-      image: prize.image || '',
-      empId: emp.id,
-      empName: emp.name,
-      empNo: emp.empNo || '',
-      dept: emp.dept || ''
-      // 注意：不持久化“是否指定中奖”等任何标记，避免备份/导出泄露安排
-    }));
-    state.winners.push(...records);
+    state.roundSeq = (Number(state.roundSeq) || 0) + 1;
+    var round = state.roundSeq;
+    var time = nowText();
+    var records = [];
+    for (var i = 0; i < picked.length; i++) {
+      var winnerEmp = picked[i];
+      records.push({
+        id: uid('win'),
+        round: round,
+        time: time,
+        prizeId: prize.id,
+        level: prize.level,
+        prizeName: prize.name,
+        image: prize.image || '',
+        empId: winnerEmp.id,
+        empName: winnerEmp.name,
+        empNo: winnerEmp.empNo || '',
+        dept: winnerEmp.dept || ''
+      });
+    }
+    for (var r = 0; r < records.length; r++) state.winners.push(records[r]);
     save();
-    return { ok: true, winners: records, warning };
+    return { ok: true, winners: records, warning: warning };
   }
 
-  /** 随机福袋：在仍有剩余数量的奖品中按中奖率（占比）选一个 */
   function pickBagPrize() {
-    const avail = state.prizes.filter((p) => p.qty - prizeWonCount(p.id) > 0);
-    if (!avail.length) return null;
-    const total = avail.reduce((sum, p) => sum + Math.max(0, Number(p.weight) || 0), 0);
-    if (total <= 0) return avail[(Math.random() * avail.length) | 0];
-    const rnd = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * total;
-    let acc = 0;
-    for (const p of avail) {
-      acc += Math.max(0, Number(p.weight) || 0);
-      if (rnd <= acc) return p;
+    var available = [];
+    for (var i = 0; i < state.prizes.length; i++) {
+      if (prizeRemaining(state.prizes[i]) > 0) available.push(state.prizes[i]);
     }
-    return avail[avail.length - 1];
+    if (!available.length) return null;
+
+    var total = 0;
+    for (var j = 0; j < available.length; j++) {
+      total += Math.max(0, parseRate(available[j].rate, 0));
+    }
+    if (total <= 0) return secureSample(available, 1)[0];
+
+    var rnd = randomUint32() / 4294967296 * total;
+    var acc = 0;
+    for (var k = 0; k < available.length; k++) {
+      var weight = Math.max(0, parseRate(available[k].rate, 0));
+      if (weight <= 0) continue;
+      acc += weight;
+      if (rnd < acc) return available[k];
+    }
+    for (var m = available.length - 1; m >= 0; m--) {
+      if (parseRate(available[m].rate, 0) > 0) return available[m];
+    }
+    return available[available.length - 1];
   }
 
   function undoLastRound() {
     if (!state.winners.length) return 0;
-    const maxRound = Math.max(...state.winners.map((w) => w.round));
-    const before = state.winners.length;
-    state.winners = state.winners.filter((w) => w.round !== maxRound);
-    // 轮次序号回退到剩余记录的最大轮，避免撤销后再抽出现跳号
-    state.roundSeq = state.winners.length
-      ? Math.max(...state.winners.map((w) => w.round))
-      : 0;
+    var maxRound = maxWinnerRound(state.winners);
+    var before = state.winners.length;
+    state.winners = state.winners.filter(function (w) {
+      return w.round !== maxRound;
+    });
+    state.roundSeq = maxWinnerRound(state.winners);
     save();
     return before - state.winners.length;
   }
@@ -294,134 +573,220 @@
     save();
   }
 
-  /* ---------------- 员工 / 奖品维护 ---------------- */
-
-  function findEmployeeMatch(emp) {
-    // 工号是唯一标识：填了工号就只按工号匹配，避免同名不同人被合并；
-    // 只有工号为空时，才退化为按姓名匹配。
-    if (emp.empNo) {
-      return state.employees.find((e) => e.empNo === emp.empNo) || null;
+  function findEmployeeForUpsert(empNo, name) {
+    var i;
+    if (empNo) {
+      for (i = 0; i < state.employees.length; i++) {
+        if (state.employees[i].empNo === empNo) return state.employees[i];
+      }
+      return null;
     }
-    if (emp.name) {
-      return state.employees.find((e) => e.name === emp.name) || null;
+    if (name) {
+      for (i = 0; i < state.employees.length; i++) {
+        if (state.employees[i].name === name) return state.employees[i];
+      }
     }
     return null;
   }
 
-  function upsertEmployee(emp) {
-    const exist = findEmployeeMatch(emp);
+  function upsertEmployeeRecord(data) {
+    data = data && typeof data === 'object' ? data : {};
+    var empNo = cleanText(data.empNo);
+    var name = cleanText(data.name);
+    var exist = findEmployeeForUpsert(empNo, name);
+
     if (exist) {
-      exist.name = emp.name;
-      exist.dept = emp.dept || exist.dept;
-      if (emp.empNo) exist.empNo = emp.empNo;
-      if (emp.active !== undefined) exist.active = emp.active !== false;
+      if (data.empNo !== undefined) exist.empNo = empNo;
+      if (data.name !== undefined) exist.name = name;
+      if (data.dept !== undefined) exist.dept = asText(data.dept);
+      if (data.note !== undefined) exist.note = asText(data.note);
+      if (data.active !== undefined) exist.active = !!data.active;
       return 'updated';
     }
+
     state.employees.push({
-      id: emp.empNo ? 'no_' + emp.empNo : uid('emp'),
-      empNo: emp.empNo || '',
-      name: emp.name,
-      dept: emp.dept || '',
-      note: emp.note || '',
-      active: emp.active === false ? false : true
+      id: empNo ? 'no_' + empNo : uid('emp'),
+      empNo: empNo,
+      name: name,
+      dept: asText(data.dept),
+      note: asText(data.note),
+      active: data.active === false ? false : true
     });
     return 'added';
   }
 
+  function upsertEmployee(data) {
+    var result = upsertEmployeeRecord(data);
+    save();
+    return result;
+  }
+
   function setEmployeeActive(id, active) {
-    const emp = state.employees.find((e) => e.id === id);
-    if (!emp) return;
-    emp.active = !!active;
-    const ok = saveNow(); // 立即落盘，避免快速关闭页面时最后一次切换丢失
-    emit();
-    return ok;
+    for (var i = 0; i < state.employees.length; i++) {
+      if (state.employees[i].id === id) {
+        state.employees[i].active = !!active;
+        break;
+      }
+    }
+    return saveNow();
   }
 
   function deleteEmployee(id) {
-    state.employees = state.employees.filter((e) => e.id !== id);
+    state.employees = state.employees.filter(function (e) {
+      return e.id !== id;
+    });
     save();
   }
 
-  function normalizePrize(p) {
-    const qty = Math.max(1, Math.floor(Number(p.qty)) || 1);
-    const perRound = Math.max(1, Math.floor(Number(p.perRound)) || 1);
-    let weight = Number(p.weight);
-    // 权重允许为 0（福袋中不被随机选中），但负数/NaN 回退为 1
-    if (!Number.isFinite(weight) || weight < 0) weight = 1;
-    return Object.assign({}, p, { qty, perRound, weight });
+  function clearEmployees() {
+    state.employees = [];
+    save();
   }
 
-  function addPrize(p) {
-    const base = {
-      id: uid('prize'), level: '奖品', name: '', qty: 1, perRound: 1,
-      weight: 1, image: '', desc: ''
+  function makePrize(data, id) {
+    data = data && typeof data === 'object' ? data : {};
+    var qty = positiveInt(data.qty, 1);
+    return {
+      id: id || uid('prize'),
+      level: cleanText(data.level) || '奖品',
+      name: cleanText(data.name),
+      qty: qty,
+      perRound: positiveInt(data.perRound, qty),
+      rate: parseRate(data.rate, 1),
+      image: asText(data.image),
+      desc: asText(data.desc)
     };
-    state.prizes.push(Object.assign(base, normalizePrize(p)));
+  }
+
+  function addPrize(data) {
+    var prize = makePrize(data, uid('prize'));
+    state.prizes.push(prize);
+    save();
+    return prize;
+  }
+
+  function deletePrize(id) {
+    state.prizes = state.prizes.filter(function (p) {
+      return p.id !== id;
+    });
     save();
   }
-  function deletePrize(id) {
-    state.prizes = state.prizes.filter((p) => p.id !== id);
+
+  function clearPrizes() {
+    state.prizes = [];
     save();
   }
 
   function updateSettings(patch) {
-    Object.assign(state, patch);
-    save();
-  }
-  function saveFixed(patch) {
-    state.fixed = Object.assign({}, state.fixed, patch);
+    patch = patch && typeof patch === 'object' ? patch : {};
+    var settingsPatch = {};
+    Object.keys(patch).forEach(function (key) {
+      if (key === 'congrats') {
+        if (patch.congrats && typeof patch.congrats === 'object') {
+          state.congrats = Object.assign({}, state.congrats, patch.congrats);
+        }
+      } else {
+        settingsPatch[key] = patch[key];
+      }
+    });
+    Object.assign(state.settings, settingsPatch);
     save();
   }
 
-  /* ---------------- Excel 导入 ---------------- */
+  function saveFixed(patch) {
+    state.fixed = Object.assign({}, state.fixed, patch && typeof patch === 'object' ? patch : {});
+    save();
+  }
 
   function normHeader(v) {
-    return String(v == null ? '' : v).trim().toLowerCase().replace(/[\s\*（）\(\)\/\\:：]/g, '');
+    return asText(v).trim().toLowerCase().replace(/[\s\*（）\(\)\/\\:：%％]/g, '');
   }
 
   function matchColumn(headers, aliases) {
-    const normed = headers.map(normHeader);
-    for (const alias of aliases) {
-      const a = normHeader(alias);
-      const idx = normed.findIndex((h) => h === a || h.includes(a));
-      if (idx >= 0) return idx;
+    var normed = headers.map(normHeader);
+    for (var a = 0; a < aliases.length; a++) {
+      var alias = normHeader(aliases[a]);
+      for (var i = 0; i < normed.length; i++) {
+        var h = normed[i];
+        if (h && (h === alias || h.indexOf(alias) >= 0)) return i;
+      }
     }
     return -1;
   }
 
-  // 参与状态列：留空默认参与；出现“不参与/离职/请假/工作人员”等视为不参与
   function parseActiveValue(v) {
-    const s = String(v == null ? '' : v).trim().toLowerCase();
+    var s = asText(v).trim().toLowerCase();
     if (!s) return true;
-    const inactiveHints = [
+    var inactiveHints = [
       '不参与', '不参加', '不抽奖', '不进入', '排除', '回避', '离职', '请假',
-      '缺席', '外派', '嘉宾', '工作人员', '主持', '否', 'false', 'inactive', 'exclude', 'no'
+      '缺席', '外派', '嘉宾', '工作人员', '主持', '否', 'false', 'inactive',
+      'exclude', 'no'
     ];
-    return !inactiveHints.some((k) => s.includes(k.toLowerCase()));
+    for (var i = 0; i < inactiveHints.length; i++) {
+      if (s.indexOf(inactiveHints[i].toLowerCase()) >= 0) return false;
+    }
+    return true;
   }
 
-  function pickSheet(wb, keywords) {
-    const names = wb.SheetNames;
-    for (const kw of keywords) {
-      const n = names.find((s) => s.includes(kw));
-      if (n) return wb.Sheets[n];
+  function pickSheetInfo(wb, keywords) {
+    var names = wb && Array.isArray(wb.SheetNames) ? wb.SheetNames : [];
+    for (var k = 0; k < keywords.length; k++) {
+      for (var i = 0; i < names.length; i++) {
+        if (names[i].indexOf(keywords[k]) >= 0) {
+          return { name: names[i], sheet: wb.Sheets[names[i]] };
+        }
+      }
     }
-    return wb.Sheets[names[0]];
+    if (names.length) return { name: names[0], sheet: wb.Sheets[names[0]] };
+    return { name: '', sheet: null };
   }
 
   function findHeaderRow(rows, mustContain) {
-    for (let i = 0; i < Math.min(rows.length, 10); i++) {
-      const cells = (rows[i] || []).map(normHeader);
-      if (cells.some((c) => mustContain.some((k) => c.includes(k)))) return i;
+    var limit = Math.min(rows.length, 10);
+    for (var i = 0; i < limit; i++) {
+      var cells = (rows[i] || []).map(normHeader);
+      for (var c = 0; c < cells.length; c++) {
+        for (var k = 0; k < mustContain.length; k++) {
+          var key = normHeader(mustContain[k]);
+          if (cells[c] && cells[c].indexOf(key) >= 0) return i;
+        }
+      }
     }
     return 0;
   }
 
-  async function readWorkbook(file) {
-    const buf = await file.arrayBuffer();
-    const isCSV = /\.csv$/i.test(file.name);
-    if (isCSV) {
-      let text;
+  function readSheetRows(sheet) {
+    if (!sheet) return [];
+    var startRow = 0;
+    try {
+      if (sheet['!ref']) {
+        var range = XLSX.utils.decode_range(sheet['!ref']);
+        startRow = range.s.r || 0;
+      }
+    } catch (e) {
+      startRow = 0;
+    }
+    var rows = XLSX.utils.sheet_to_json(sheet, {
+      header: 1,
+      defval: '',
+      blankrows: true
+    });
+    if (startRow > 0) {
+      var padded = [];
+      for (var i = 0; i < startRow; i++) padded.push([]);
+      return padded.concat(rows);
+    }
+    return rows;
+  }
+
+  function cellValue(row, index) {
+    if (index < 0 || !row) return '';
+    return row[index];
+  }
+
+  async function parseWorkbookBuffer(fileName, buf) {
+    if (/\.csv$/i.test(fileName || '')) {
+      var text;
       try {
         text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
       } catch (e) {
@@ -429,386 +794,445 @@
       }
       return XLSX.read(text, { type: 'string' });
     }
-    return XLSX.read(buf, { type: 'array' });
+    return XLSX.read(buf.slice(0), { type: 'array' });
   }
 
   async function importEmployees(file) {
-    const wb = await readWorkbook(file);
-    const sheet = pickSheet(wb, ['员工', '名单', '人员']);
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    var fileName = file && file.name ? file.name : '';
+    var buf = await file.arrayBuffer();
+    var wb = await parseWorkbookBuffer(fileName, buf);
+    var info = pickSheetInfo(wb, ['员工', '名单', '人员']);
+    var rows = readSheetRows(info.sheet);
     if (!rows.length) throw new Error('表格内容为空');
 
-    const hIdx = findHeaderRow(rows, ['姓名', '名字']);
-    const headers = rows[hIdx] || [];
-    const cNo = matchColumn(headers, ['工号', '员工编号', '编号', 'empno', 'id']);
-    const cName = matchColumn(headers, ['姓名', '名字', '员工姓名', 'name']);
-    const cDept = matchColumn(headers, ['部门', '中心', '团队', 'department', 'dept']);
-    const cNote = matchColumn(headers, ['备注', '说明', 'note']);
-    const cActive = matchColumn(headers, ['参与状态', '抽奖资格', '是否参与', '参与抽奖', '资格状态', '是否抽奖']);
+    var hIdx = findHeaderRow(rows, ['姓名', '名字']);
+    var headers = rows[hIdx] || [];
+    var cNo = matchColumn(headers, ['工号', '员工编号', '编号', 'empno', 'id']);
+    var cName = matchColumn(headers, ['姓名', '名字', '员工姓名', 'name']);
+    var cDept = matchColumn(headers, ['部门', '中心', '团队', 'department', 'dept']);
+    var cNote = matchColumn(headers, ['备注', '说明', 'note']);
+    var cActive = matchColumn(headers, [
+      '参与状态', '抽奖资格', '是否参与', '参与抽奖', '资格状态', '是否抽奖'
+    ]);
     if (cName < 0) throw new Error('未找到「姓名」列，请使用标准模板');
 
-    let added = 0, updated = 0, skipped = 0, inactive = 0;
-    for (let r = hIdx + 1; r < rows.length; r++) {
-      const row = rows[r] || [];
-      const name = String(row[cName] || '').trim();
-      if (!name) { skipped++; continue; }
-      const active = cActive >= 0 ? parseActiveValue(row[cActive]) : undefined;
-      if (active === false) inactive++;
-      const result = upsertEmployee({
-        empNo: cNo >= 0 ? String(row[cNo] || '').trim() : '',
-        name,
-        dept: cDept >= 0 ? String(row[cDept] || '').trim() : '',
-        note: cNote >= 0 ? String(row[cNote] || '').trim() : '',
-        active
+    var added = 0;
+    var updated = 0;
+    var skipped = 0;
+    var inactive = 0;
+
+    for (var r = hIdx + 1; r < rows.length; r++) {
+      var row = rows[r] || [];
+      var name = cleanText(cellValue(row, cName));
+      if (!name) {
+        skipped++;
+        continue;
+      }
+
+      var active;
+      if (cActive >= 0) {
+        active = parseActiveValue(cellValue(row, cActive));
+        if (active === false) inactive++;
+      }
+
+      var result = upsertEmployeeRecord({
+        empNo: cNo >= 0 ? cleanText(cellValue(row, cNo)) : undefined,
+        name: name,
+        dept: cDept >= 0 ? asText(cellValue(row, cDept)) : undefined,
+        note: cNote >= 0 ? asText(cellValue(row, cNote)) : undefined,
+        active: active
       });
-      if (result === 'added') added++; else updated++;
+      if (result === 'added') added++;
+      else updated++;
     }
+
     save();
-    return { added, updated, skipped, inactive, total: state.employees.length };
+    return {
+      added: added,
+      updated: updated,
+      skipped: skipped,
+      inactive: inactive,
+      total: state.employees.length
+    };
   }
 
-  /** 从 xlsx 压缩包中提取嵌入图片，返回 { 工作表名: { 行号(0基): dataURL } } */
+  function xmlLocalName(node) {
+    return node.localName || String(node.nodeName || '').split(':').pop();
+  }
+
+  function xmlElements(root, name) {
+    var result = [];
+    if (!root || !root.getElementsByTagName) return result;
+    var nodes = root.getElementsByTagName('*');
+    for (var i = 0; i < nodes.length; i++) {
+      if (xmlLocalName(nodes[i]) === name) result.push(nodes[i]);
+    }
+    return result;
+  }
+
+  function xmlFirst(root, name) {
+    var nodes = xmlElements(root, name);
+    return nodes.length ? nodes[0] : null;
+  }
+
+  function xmlRelationshipId(el, localName) {
+    if (!el) return '';
+    var direct = el.getAttribute('r:' + localName);
+    if (direct) return direct;
+    var attrs = el.attributes || [];
+    for (var i = 0; i < attrs.length; i++) {
+      var attr = attrs[i];
+      if (xmlLocalName(attr) === localName &&
+          (attr.namespaceURI === REL_NS || String(attr.name).indexOf('r:') === 0)) {
+        return attr.value || '';
+      }
+    }
+    return '';
+  }
+
+  function parseXml(text) {
+    return new DOMParser().parseFromString(text, 'application/xml');
+  }
+
+  function relationshipMapFromXml(xml) {
+    var map = {};
+    if (!xml) return map;
+    var doc = parseXml(xml);
+    var rels = xmlElements(doc, 'Relationship');
+    for (var i = 0; i < rels.length; i++) {
+      var id = rels[i].getAttribute('Id');
+      var target = rels[i].getAttribute('Target');
+      if (id && target) map[id] = target;
+    }
+    return map;
+  }
+
+  function resolvePath(baseDir, target) {
+    target = asText(target).replace(/\\/g, '/');
+    var parts;
+    if (target.charAt(0) === '/') {
+      parts = target.slice(1).split('/');
+    } else {
+      parts = ((baseDir ? baseDir + '/' : '') + target).split('/');
+    }
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (p === '..') out.pop();
+      else if (p && p !== '.') out.push(p);
+    }
+    return out.join('/');
+  }
+
   async function extractEmbeddedImages(buf) {
-    const result = {};
-    let zip;
+    var result = {};
+    var zip;
     try {
       zip = await JSZip.loadAsync(buf);
-    } catch (e) { return result; }
+    } catch (e) {
+      return result;
+    }
 
-    const get = async (path) => {
-      const f = zip.file(path);
-      return f ? f.async('string') : null;
-    };
-    const resolvePath = (baseDir, target) => {
-      // OPC 中以 "/" 开头的 Target 是相对包根的绝对路径
-      if (target.startsWith('/')) return target.replace(/^\//, '');
-      const out = [];
-      for (const p of (baseDir + '/' + target).split('/')) {
-        if (p === '..') out.pop();
-        else if (p && p !== '.') out.push(p);
+    async function getText(path) {
+      var file = zip.file(path);
+      return file ? file.async('string') : null;
+    }
+
+    var wbXml = await getText('xl/workbook.xml');
+    var wbRelsXml = await getText('xl/_rels/workbook.xml.rels');
+    if (!wbXml || !wbRelsXml) return result;
+
+    var wbDoc = parseXml(wbXml);
+    var wbRels = relationshipMapFromXml(wbRelsXml);
+    var sheetEls = xmlElements(wbDoc, 'sheet');
+
+    for (var s = 0; s < sheetEls.length; s++) {
+      var sheetEl = sheetEls[s];
+      var sheetName = sheetEl.getAttribute('name') || '';
+      var sheetRid = xmlRelationshipId(sheetEl, 'id');
+      var workbookTarget = wbRels[sheetRid];
+      if (!workbookTarget) continue;
+
+      var sheetPath;
+      if (workbookTarget.charAt(0) === '/' || workbookTarget.indexOf('xl/') === 0) {
+        sheetPath = resolvePath('', workbookTarget);
+      } else {
+        sheetPath = resolvePath('xl', workbookTarget);
       }
-      return out.join('/');
-    };
 
-    const wbXml = await get('xl/workbook.xml');
-    const wbRels = await get('xl/_rels/workbook.xml.rels');
-    if (!wbXml || !wbRels) return result;
-
-    const doc = new DOMParser().parseFromString(wbXml, 'application/xml');
-    const relsDoc = new DOMParser().parseFromString(wbRels, 'application/xml');
-    const relMap = {};
-    relsDoc.getElementsByTagName('Relationship').forEach((rel) => {
-      relMap[rel.getAttribute('Id')] = rel.getAttribute('Target');
-    });
-
-    const sheets = doc.getElementsByTagName('sheet');
-    for (const sheetEl of sheets) {
-      const sheetName = sheetEl.getAttribute('name');
-      const rid = sheetEl.getAttribute('r:id') ||
-        sheetEl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-      let target = relMap[rid];
-      if (!target) continue;
-      if (target.startsWith('/')) target = target.slice(1);
-      else if (!target.startsWith('xl/')) target = 'xl/' + target;
-      const sheetPath = target;
-      const sheetXml = await get(sheetPath);
+      var sheetXml = await getText(sheetPath);
       if (!sheetXml) continue;
-
-      const sDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
-      const drawingEls = sDoc.getElementsByTagName('drawing');
+      var sheetDoc = parseXml(sheetXml);
+      var drawingEls = xmlElements(sheetDoc, 'drawing');
       if (!drawingEls.length) continue;
-      const dRid = drawingEls[0].getAttribute('r:id') ||
-        drawingEls[0].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
 
-      const sheetDir = sheetPath.split('/').slice(0, -1).join('/');
+      var sheetDir = sheetPath.split('/').slice(0, -1).join('/');
+      var sheetBase = sheetPath.split('/').pop();
+      var sheetRelsXml = await getText(sheetDir + '/_rels/' + sheetBase + '.rels');
+      var sheetRelMap = relationshipMapFromXml(sheetRelsXml);
+      var rowMap = {};
 
-      // drawing 的关系位于工作表自己的 _rels/sheetN.xml.rels
-      const sheetBase = sheetPath.split('/').pop();
-      const sheetRelsXml = await get(sheetDir + '/_rels/' + sheetBase + '.rels');
-      const sheetRelMap = {};
-      if (sheetRelsXml) {
-        const srDoc = new DOMParser().parseFromString(sheetRelsXml, 'application/xml');
-        srDoc.getElementsByTagName('Relationship').forEach((rel) => {
-          sheetRelMap[rel.getAttribute('Id')] = rel.getAttribute('Target');
-        });
-      }
+      for (var d = 0; d < drawingEls.length; d++) {
+        var drawingRid = xmlRelationshipId(drawingEls[d], 'id');
+        var drawingTarget = sheetRelMap[drawingRid];
+        if (!drawingTarget) continue;
 
-      const dTarget = sheetRelMap[dRid];
-      if (!dTarget) continue;
-      const drawingPath = resolvePath(sheetDir, dTarget);
-      const drawingXml = await get(drawingPath);
-      if (!drawingXml) continue;
+        var drawingPath = resolvePath(sheetDir, drawingTarget);
+        var drawingXml = await getText(drawingPath);
+        if (!drawingXml) continue;
 
-      const dDoc = new DOMParser().parseFromString(drawingXml, 'application/xml');
-      const dDir = drawingPath.split('/').slice(0, -1).join('/');
+        var drawingDir = drawingPath.split('/').slice(0, -1).join('/');
+        var drawingBase = drawingPath.split('/').pop();
+        var drawingRelsXml = await getText(drawingDir + '/_rels/' + drawingBase + '.rels');
+        var imageRelMap = relationshipMapFromXml(drawingRelsXml);
+        var drawingDoc = parseXml(drawingXml);
+        var allNodes = drawingDoc.getElementsByTagName('*');
 
-      // drawing 关系文件
-      const dFile = drawingPath.split('/').pop();
-      const dRelsPath = dDir + '/_rels/' + dFile + '.rels';
-      const dRelsXml = await get(dRelsPath);
-      const imgRelMap = {};
-      if (dRelsXml) {
-        const drDoc = new DOMParser().parseFromString(dRelsXml, 'application/xml');
-        drDoc.getElementsByTagName('Relationship').forEach((rel) => {
-          imgRelMap[rel.getAttribute('Id')] = rel.getAttribute('Target');
-        });
-      }
+        for (var a = 0; a < allNodes.length; a++) {
+          var anchor = allNodes[a];
+          var anchorName = xmlLocalName(anchor);
+          if (anchorName !== 'twoCellAnchor' && anchorName !== 'oneCellAnchor' &&
+              anchorName !== 'absoluteAnchor') {
+            continue;
+          }
 
-      const rowMap = {};
-      const anchors = dDoc.getElementsByTagName('*');
-      for (const anchor of anchors) {
-        const ln = anchor.localName;
-        if (ln !== 'twoCellAnchor' && ln !== 'oneCellAnchor' && ln !== 'absoluteAnchor') continue;
+          var from = xmlFirst(anchor, 'from');
+          var rowNode = from ? xmlFirst(from, 'row') : null;
+          if (!rowNode) continue;
+          var row = parseInt(rowNode.textContent, 10);
+          if (!Number.isFinite(row) || row < 0) continue;
 
-        let row = -1;
-        for (const child of anchor.getElementsByTagName('*')) {
-          if (child.localName === 'from') {
-            for (const fc of child.getElementsByTagName('*')) {
-              if (fc.localName === 'row') { row = parseInt(fc.textContent, 10); break; }
+          var blip = xmlFirst(anchor, 'blip');
+          var embedRid = blip ? xmlRelationshipId(blip, 'embed') : '';
+          var imageTarget = imageRelMap[embedRid];
+          if (!imageTarget) continue;
+
+          var imagePath = resolvePath(drawingDir, imageTarget);
+          var imageFile = zip.file(imagePath);
+          if (!imageFile) {
+            try {
+              imageFile = zip.file(decodeURIComponent(imagePath));
+            } catch (e) {
+              imageFile = null;
             }
-            break;
           }
-        }
-        let embedRid = '';
-        for (const blip of anchor.getElementsByTagName('*')) {
-          if (blip.localName === 'blip') {
-            embedRid = blip.getAttribute('r:embed') ||
-              blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') ||
-              '';
-            if (embedRid) break;
-          }
-        }
-        if (row < 0 || !embedRid || !imgRelMap[embedRid]) continue;
+          if (!imageFile) continue;
 
-        const imgPath = resolvePath(dDir, imgRelMap[embedRid]);
-        const imgFile = zip.file(imgPath);
-        if (!imgFile) continue;
-        const b64 = await imgFile.async('base64');
-        const ext = (imgPath.split('.').pop() || 'png').toLowerCase();
-        const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
-          : ext === 'gif' ? 'image/gif'
-          : ext === 'webp' ? 'image/webp' : 'image/png';
-        if (!rowMap[row]) rowMap[row] = `data:${mime};base64,${b64}`;
+          var base64 = await imageFile.async('base64');
+          var ext = (imagePath.split('.').pop() || 'png').toLowerCase();
+          var mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' :
+            ext === 'gif' ? 'image/gif' :
+            ext === 'webp' ? 'image/webp' :
+            ext === 'bmp' ? 'image/bmp' : 'image/png';
+          if (!rowMap[row]) rowMap[row] = 'data:' + mime + ';base64,' + base64;
+        }
       }
+
       if (Object.keys(rowMap).length) result[sheetName] = rowMap;
     }
+
     return result;
   }
 
   function compressImage(dataUrl, maxSize) {
     maxSize = maxSize || 420;
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        try { resolve(canvas.toDataURL('image/jpeg', 0.85)); }
-        catch (e) { resolve(dataUrl); }
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var originalW = img.naturalWidth || img.width;
+          var originalH = img.naturalHeight || img.height;
+          if (!originalW || !originalH) {
+            resolve(dataUrl);
+            return;
+          }
+          var scale = Math.min(1, maxSize / Math.max(originalW, originalH));
+          var w = Math.max(1, Math.round(originalW * scale));
+          var h = Math.max(1, Math.round(originalH * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        } catch (e) {
+          resolve(dataUrl);
+        }
       };
-      img.onerror = () => resolve(dataUrl);
+      img.onerror = function () {
+        resolve(dataUrl);
+      };
       img.src = dataUrl;
     });
   }
 
   async function importPrizes(file) {
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, { type: 'array' });
-    const sheet = pickSheet(wb, ['奖品', '奖项', '礼品']);
-    const sheetName = wb.SheetNames.find((n) => n === (function () {
-      for (const kw of ['奖品', '奖项', '礼品']) { const x = wb.SheetNames.find((s) => s.includes(kw)); if (x) return x; }
-      return wb.SheetNames[0];
-    })());
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    var fileName = file && file.name ? file.name : '';
+    var buf = await file.arrayBuffer();
+    var wb = await parseWorkbookBuffer(fileName, buf);
+    var info = pickSheetInfo(wb, ['奖品', '奖项', '礼品']);
+    var rows = readSheetRows(info.sheet);
     if (!rows.length) throw new Error('奖品表内容为空');
 
-    const hIdx = findHeaderRow(rows, ['奖品名称', '名称', '奖品']);
-    const headers = rows[hIdx] || [];
-    const cLevel = matchColumn(headers, ['奖项等级', '奖项级别', '奖项', '等级', '奖等']);
-    const cName = matchColumn(headers, ['奖品名称', '奖品名', '礼品名称', '奖品', '名称']);
-    const cQty = matchColumn(headers, ['奖品数量', '数量', '总数', '名额']);
-    const cPer = matchColumn(headers, ['每轮抽取人数', '每轮人数', '单次抽取人数', '每轮', '一轮人数']);
-    const cWeight = matchColumn(headers, ['中奖权重', '权重', '中奖概率', '概率', '中奖率']);
-    const cUrl = matchColumn(headers, ['图片链接', '图片地址', '图片url', 'url']);
-    const cDesc = matchColumn(headers, ['奖品说明', '说明', '描述', '备注']);
+    var hIdx = findHeaderRow(rows, ['奖品名称', '名称', '奖品']);
+    var headers = rows[hIdx] || [];
+    var cLevel = matchColumn(headers, ['奖项等级', '奖项级别', '奖项', '等级', '奖等']);
+    var cName = matchColumn(headers, ['奖品名称', '奖品名', '礼品名称', '奖品', '名称']);
+    var cQty = matchColumn(headers, ['奖品数量', '数量', '总数', '名额']);
+    var cPer = matchColumn(headers, ['每轮抽取人数', '每轮人数', '单次抽取人数', '每轮', '一轮人数']);
+    var cRate = matchColumn(headers, ['中奖率', '中奖权重', '权重', '中奖概率', '概率']);
+    var cUrl = matchColumn(headers, ['图片链接', '图片地址', '图片url', 'url']);
+    var cDesc = matchColumn(headers, ['奖品说明', '说明', '描述', '备注']);
     if (cName < 0) throw new Error('未找到「奖品名称」列，请使用标准模板');
 
-    let imageMap = {};
+    var imageMap = {};
     try {
-      imageMap = (await extractEmbeddedImages(buf))[sheetName] || {};
-      // 兜底：只有一个工作表有图时直接使用
+      var images = await extractEmbeddedImages(buf);
+      imageMap = images[info.name] || {};
       if (!Object.keys(imageMap).length) {
-        const all = await extractEmbeddedImages(buf);
-        const keys = Object.keys(all);
-        if (keys.length === 1) imageMap = all[keys[0]];
+        var imageSheetNames = Object.keys(images);
+        if (imageSheetNames.length === 1) imageMap = images[imageSheetNames[0]];
       }
-    } catch (e) { console.warn('解析嵌入图片失败', e); }
-
-    const prizes = [];
-    for (let r = hIdx + 1; r < rows.length; r++) {
-      const row = rows[r] || [];
-      const name = String(row[cName] || '').trim();
-      if (!name) continue;
-      const qtyParsed = parseInt(row[cQty], 10);
-      const qty = Number.isFinite(qtyParsed) && qtyParsed > 0 ? Math.floor(qtyParsed) : 1;
-      const perParsed = parseInt(row[cPer], 10);
-      const perRound = Number.isFinite(perParsed) && perParsed > 0 ? Math.floor(perParsed) : qty;
-      const weightParsed = parseFloat(row[cWeight]);
-      const weight = Number.isFinite(weightParsed) ? weightParsed : 1; // 0 是合法权重
-      let img = imageMap[r] || '';
-      if (!img && cUrl >= 0) img = String(row[cUrl] || '').trim();
-      if (img && img.startsWith('data:')) img = await compressImage(img);
-
-      prizes.push(normalizePrize({
-        id: uid('prize'),
-        level: cLevel >= 0 ? String(row[cLevel] || '').trim() || '奖品' : '奖品',
-        name,
-        qty,
-        perRound,
-        weight,
-        image: img,
-        desc: cDesc >= 0 ? String(row[cDesc] || '').trim() : ''
-      }));
+    } catch (e) {
+      console.warn('解析嵌入图片失败', e);
     }
+
+    var prizes = [];
+    for (var r = hIdx + 1; r < rows.length; r++) {
+      var row = rows[r] || [];
+      var name = cleanText(cellValue(row, cName));
+      if (!name) continue;
+
+      var qty = positiveInt(cellValue(row, cQty), 1);
+      var perRound = positiveInt(cellValue(row, cPer), qty);
+      var rate = parseRate(cellValue(row, cRate), 1);
+      var image = imageMap[r] || '';
+      if (!image && cUrl >= 0) image = cleanText(cellValue(row, cUrl));
+      if (/^data:image\//i.test(image)) image = await compressImage(image, 420);
+
+      prizes.push(makePrize({
+        level: cLevel >= 0 ? cleanText(cellValue(row, cLevel)) : '奖品',
+        name: name,
+        qty: qty,
+        perRound: perRound,
+        rate: rate,
+        image: image,
+        desc: cDesc >= 0 ? asText(cellValue(row, cDesc)) : ''
+      }, uid('prize')));
+    }
+
     if (!prizes.length) throw new Error('没有解析到有效奖品行');
 
     state.prizes = prizes;
-    // 内定奖项按等级重新关联
     if (state.fixed.level) {
-      const hit = prizes.find((p) => p.level === state.fixed.level);
-      if (hit) state.fixed.prizeId = hit.id;
+      for (var p = 0; p < prizes.length; p++) {
+        if (prizes[p].level === state.fixed.level) {
+          state.fixed.prizeId = prizes[p].id;
+          break;
+        }
+      }
     }
-    save();
-    return { count: prizes.length, withImage: prizes.filter((p) => p.image).length };
-  }
 
-  /* ---------------- 导出 ---------------- */
+    save();
+    var withImage = 0;
+    for (var i = 0; i < prizes.length; i++) {
+      if (prizes[i].image) withImage++;
+    }
+    return { count: prizes.length, withImage: withImage };
+  }
 
   function winnerExportRows() {
-    return state.winners
-      .slice()
-      .sort((a, b) => a.round - b.round || a.time.localeCompare(b.time))
-      .map((w, i) => ({
-        '序号': i + 1,
-        '轮次': w.round,
-        '中奖时间': w.time,
-        '奖项': w.level,
-        '奖品': w.prizeName,
-        '姓名': w.empName,
-        '工号': w.empNo,
-        '部门': w.dept,
-        '领取签字': '',
-        '备注': ''
-      }));
+    var sorted = state.winners.slice().sort(function (a, b) {
+      if (a.round !== b.round) return a.round - b.round;
+      if (a.time < b.time) return -1;
+      if (a.time > b.time) return 1;
+      return 0;
+    });
+    return sorted.map(function (w, index) {
+      return [
+        index + 1,
+        w.round,
+        w.time,
+        w.level,
+        w.prizeName,
+        w.empName,
+        w.empNo,
+        w.dept,
+        '',
+        ''
+      ];
+    });
   }
 
-  // 单独构建工作表，便于自动化校验列结构
   function buildWinnerWorkbook() {
-    const rows = winnerExportRows();
-    if (!rows.length) throw new Error('还没有中奖记录');
-    const ws = XLSX.utils.json_to_sheet(rows);
+    var rows = winnerExportRows();
+    var data = [EXPORT_HEADERS].concat(rows);
+    var ws = XLSX.utils.aoa_to_sheet(data);
     ws['!cols'] = [
       { wch: 6 }, { wch: 6 }, { wch: 20 }, { wch: 10 }, { wch: 26 },
       { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 18 }
     ];
-    // 冻结表头并开启筛选，方便行政现场打印/核对
     ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
     ws['!autofilter'] = {
       ref: XLSX.utils.encode_range({
         s: { r: 0, c: 0 },
-        e: { r: rows.length, c: 9 }
+        e: { r: rows.length, c: EXPORT_HEADERS.length - 1 }
       })
     };
-    const wb = XLSX.utils.book_new();
+    var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '中奖名单');
     return wb;
   }
 
-  function timestampName() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-  }
-
   function exportWinners() {
-    const wb = buildWinnerWorkbook();
-    XLSX.writeFile(wb, `中奖名单_${timestampName()}.xlsx`);
-  }
-
-  /* ---------------- 备份 / 恢复 ---------------- */
-
-  function buildBackup() {
-    return {
-      app: 'annual-gala-lottery',
-      version: 1,
-      exportedAt: nowText(),
-      state: clone(state)
-    };
-  }
-
-  function exportBackup() {
-    const payload = JSON.stringify(buildBackup(), null, 2);
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `年会抽奖备份_${timestampName()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
-
-  // 解析并校验备份文本，返回规范化后的状态；不直接覆盖当前数据
-  function parseBackup(text) {
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (e) {
-      throw new Error('文件不是有效的备份（JSON 解析失败）');
+    if (!state.winners.length) {
+      if (window.UI && typeof window.UI.toast === 'function') {
+        window.UI.toast('还没有中奖记录', 'error');
+      }
+      return false;
     }
-    // 兼容两种格式：{app,state} 包装格式，或直接导出的 state
-    const payload = data && data.app === 'annual-gala-lottery' && data.state ? data.state : data;
-    if (!payload || typeof payload !== 'object') {
-      throw new Error('备份内容为空或格式不正确');
-    }
-    if (!Array.isArray(payload.employees) && !Array.isArray(payload.prizes) && !Array.isArray(payload.winners)) {
-      throw new Error('备份中缺少员工、奖品或中奖记录数据');
-    }
-    return normalizeState(payload);
-  }
-
-  // 覆盖式恢复，返回数据摘要；持久化失败时明确告知
-  function importBackupText(text) {
-    const next = parseBackup(text);
-    state = next;
-    const saved = saveNow();
-    emit();
-    return {
-      saved,
-      title: next.title,
-      employees: next.employees.length,
-      prizes: next.prizes.length,
-      winners: next.winners.length
-    };
+    var wb = buildWinnerWorkbook();
+    XLSX.writeFile(wb, '中奖名单_' + timestampName() + '.xlsx');
+    return true;
   }
 
   window.Store = {
-    uid, nowText, clone,
-    get state() { return state; },
-    subscribe, save, saveNow, resetAll,
-    prizeWonCount, employeeWon, resolveFixedPrize, resolveFixedEmployee, candidatePool,
-    drawRound, pickBagPrize, undoLastRound, resetWinners,
-    upsertEmployee, setEmployeeActive, deleteEmployee, addPrize, deletePrize,
-    updateSettings, saveFixed,
-    importEmployees, importPrizes, exportWinners,
-    buildWinnerWorkbook, winnerExportRows,
-    buildBackup, exportBackup, parseBackup, importBackupText
+    getState: getState,
+    normalizeState: normalizeState,
+    subscribe: subscribe,
+    save: save,
+    saveNow: saveNow,
+    resetAll: resetAll,
+    orderedPrizes: orderedPrizes,
+    prizeWonCount: prizeWonCount,
+    prizeRemaining: prizeRemaining,
+    employeeWon: employeeWon,
+    eligibleCount: eligibleCount,
+    resolveFixedPrize: resolveFixedPrize,
+    resolveFixedEmployee: resolveFixedEmployee,
+    candidatePool: candidatePool,
+    drawRound: drawRound,
+    pickBagPrize: pickBagPrize,
+    undoLastRound: undoLastRound,
+    resetWinners: resetWinners,
+    upsertEmployee: upsertEmployee,
+    setEmployeeActive: setEmployeeActive,
+    deleteEmployee: deleteEmployee,
+    clearEmployees: clearEmployees,
+    addPrize: addPrize,
+    deletePrize: deletePrize,
+    clearPrizes: clearPrizes,
+    updateSettings: updateSettings,
+    saveFixed: saveFixed,
+    importEmployees: importEmployees,
+    importPrizes: importPrizes,
+    exportWinners: exportWinners,
+    buildWinnerWorkbook: buildWinnerWorkbook
   };
 })();

@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+const t = fs.readFileSync('tools/model/output/20-index.txt', 'utf8');
+const i = t.indexOf('<body');
+const j = t.indexOf('</svg>', i);
+const rest = t.slice(j + 6);
+const ids = [...rest.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+console.log('IDS(' + ids.length + '):', ids.join(', '));
+const tabs = [...rest.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
+console.log('TABS:', tabs.join(','));
+const panels = [...rest.matchAll(/data-panel="([^"]+)"/g)].map((m) => m[1]);
+console.log('PANELS:', panels.join(','));
+console.log('rest chars', rest.length, 'total', t.length);

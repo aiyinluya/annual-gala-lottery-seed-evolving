@@ -1,721 +1,733 @@
-// 由 tools/generate_templates.py 自动生成，首屏内置演示数据
+// 由 tools/generate_templates.py 自动生成，首屏内置演示数据（零点扭蛋局）
 window.DEFAULT_LOTTERY_DATA = {
-  "title": "2027 好运开场，今晚一起热闹",
-  "subtitle": "GOOD FORTUNE, GREAT COMPANY",
-  "idleText": "抽奖马上开始，掌声先热个场。",
-  "closingText": "把今晚的好运带回家，我们明年见。",
+  "theme": {
+    "title": "2027，把今晚的好运都摇出来",
+    "english": "SPIN INTO THE NEW YEAR",
+    "idle": "人到齐了，就等好运滚起来。",
+    "closing": "散场以后，也把这份开心带回去吧。"
+  },
   "congrats": {
-    "特等奖": "今夜高光，超级幸运星诞生",
-    "一等奖": "好运加冕，恭喜一等奖得主",
-    "二等奖": "幸运加码，恭喜二等奖得主",
-    "三等奖": "快乐升级，恭喜三等奖得主",
-    "幸运奖": "幸运降临，恭喜这位幸运儿",
-    "阳光奖": "阳光相伴，好心情天天在线"
+    "特等奖": "这一年的好运气，先给你。",
+    "一等奖": "新的一年，喜欢的都到手。",
+    "二等奖": "好运刚刚好，奖品也合心意。",
+    "三等奖": "手气不错，今晚记得多笑。",
+    "幸运奖": "小幸运到手，好日子继续。",
+    "周末出逃奖": "周末别宅，带它去外面转转。",
+    "阳光奖": "阳光不大，也足够亮一整天。"
   },
   "employees": [
     {
-      "empNo": "EMP001",
-      "name": "陈宇",
-      "dept": "研发中心",
+      "empNo": "ZG001",
+      "name": "林知夏",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP002",
-      "name": "林浩然",
-      "dept": "研发中心",
+      "empNo": "ZG002",
+      "name": "周野",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP003",
-      "name": "赵子昂",
-      "dept": "研发中心",
+      "empNo": "ZG003",
+      "name": "许棠",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP004",
-      "name": "周启明",
-      "dept": "研发中心",
+      "empNo": "ZG004",
+      "name": "陈默",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP005",
-      "name": "吴嘉禾",
-      "dept": "研发中心",
+      "empNo": "ZG005",
+      "name": "唐果",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP006",
-      "name": "郑亦辰",
-      "dept": "研发中心",
+      "empNo": "ZG006",
+      "name": "沈屿",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP007",
-      "name": "王砚秋",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP008",
-      "name": "李知行",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP009",
-      "name": "孙可欣",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP010",
-      "name": "刘思远",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP011",
-      "name": "张景行",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP012",
-      "name": "黄嘉树",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP013",
-      "name": "徐泽",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP014",
-      "name": "何沐阳",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP015",
-      "name": "高俊杰",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP016",
-      "name": "罗一诺",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP017",
-      "name": "宋雨泽",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP018",
-      "name": "唐子谦",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP019",
-      "name": "韩明轩",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP020",
-      "name": "曹悦然",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP021",
-      "name": "彭程",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP022",
-      "name": "曾宇航",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP023",
-      "name": "肖云帆",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP024",
-      "name": "田润",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP025",
-      "name": "董思源",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP026",
-      "name": "袁博",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP027",
-      "name": "潘越",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP028",
-      "name": "蒋楠",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP029",
-      "name": "蔡旭东",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP030",
-      "name": "余乐",
-      "dept": "研发中心",
-      "note": ""
-    },
-    {
-      "empNo": "EMP031",
-      "name": "苏晚晴",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP032",
-      "name": "陆佳宁",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP033",
-      "name": "沈知夏",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP034",
-      "name": "顾清和",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP035",
-      "name": "叶梓萱",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP036",
-      "name": "程悦",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP037",
-      "name": "魏莱",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP038",
-      "name": "江岚",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP039",
-      "name": "傅明美",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP040",
-      "name": "钟意",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP041",
-      "name": "姜宁",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP042",
-      "name": "崔雨晴",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP043",
-      "name": "戴安琪",
-      "dept": "产品设计部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP044",
-      "name": "方若曦",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP045",
-      "name": "石梓豪",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP046",
-      "name": "姚星辰",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP047",
-      "name": "谭笑",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP048",
-      "name": "廖一凡",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP049",
-      "name": "邹雨桐",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP050",
-      "name": "熊浩",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP051",
-      "name": "金莉莉",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP052",
-      "name": "侯佳琪",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP053",
-      "name": "龙思琪",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP054",
-      "name": "万雨欣",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP055",
-      "name": "段宏宇",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP056",
-      "name": "雷志明",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP057",
-      "name": "钱思颖",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP058",
-      "name": "汤敏",
-      "dept": "市场营销部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP059",
-      "name": "尹志远",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP060",
-      "name": "黎晓东",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP061",
-      "name": "易明辉",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP062",
-      "name": "常乐",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP063",
-      "name": "武文博",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP064",
-      "name": "乔安",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP065",
-      "name": "贺子涵",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP066",
-      "name": "赖俊熙",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP067",
-      "name": "龚雪",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP068",
-      "name": "文昊",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP069",
-      "name": "施洋",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP070",
-      "name": "洪志伟",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP071",
-      "name": "翟天佑",
-      "dept": "销售一部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP072",
-      "name": "颜泽",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP073",
-      "name": "聂文轩",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP074",
-      "name": "齐悦",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP075",
-      "name": "向晨光",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP076",
-      "name": "申浩",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP077",
-      "name": "葛菲",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP078",
-      "name": "岳鹏飞",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP079",
-      "name": "伍子墨",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP080",
-      "name": "覃海波",
-      "dept": "销售二部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP081",
-      "name": "骆文婷",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP082",
-      "name": "蓝心怡",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP083",
-      "name": "闵婕",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP084",
-      "name": "席梦瑶",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP085",
-      "name": "季然",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP086",
-      "name": "贾思敏",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP087",
-      "name": "路宽",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP088",
-      "name": "娄晓峰",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP089",
-      "name": "童佳悦",
-      "dept": "客户成功部",
-      "note": ""
-    },
-    {
-      "empNo": "EMP090",
+      "empNo": "ZG007",
       "name": "白露",
-      "dept": "人力资源部",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP091",
-      "name": "邱宁",
-      "dept": "人力资源部",
+      "empNo": "ZG008",
+      "name": "江一帆",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP092",
-      "name": "秦朗",
-      "dept": "人力资源部",
+      "empNo": "ZG009",
+      "name": "苏禾",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP093",
-      "name": "尤佳",
-      "dept": "人力资源部",
+      "empNo": "ZG010",
+      "name": "陆遥",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP094",
-      "name": "许文静",
-      "dept": "财务部",
+      "empNo": "ZG011",
+      "name": "温言",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP095",
-      "name": "何佳怡",
-      "dept": "财务部",
+      "empNo": "ZG012",
+      "name": "何见山",
+      "dept": "产品设计",
       "note": ""
     },
     {
-      "empNo": "EMP096",
-      "name": "吕思琪",
-      "dept": "财务部",
+      "empNo": "ZG013",
+      "name": "程星野",
+      "dept": "前端工程",
       "note": ""
     },
     {
-      "empNo": "EMP097",
-      "name": "丁一",
-      "dept": "财务部",
+      "empNo": "ZG014",
+      "name": "方序",
+      "dept": "前端工程",
       "note": ""
     },
     {
-      "empNo": "EMP098",
-      "name": "任飞扬",
-      "dept": "行政部",
+      "empNo": "ZG015",
+      "name": "宋可乐",
+      "dept": "前端工程",
       "note": ""
     },
     {
-      "empNo": "EMP099",
+      "empNo": "ZG016",
+      "name": "韩笑",
+      "dept": "前端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG017",
+      "name": "顾云舟",
+      "dept": "前端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG018",
+      "name": "叶知秋",
+      "dept": "前端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG019",
+      "name": "魏莱",
+      "dept": "前端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG020",
+      "name": "许明澈",
+      "dept": "前端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG021",
       "name": "邓佳",
-      "dept": "行政部",
+      "dept": "前端工程",
       "note": ""
     },
     {
-      "empNo": "EMP100",
-      "name": "卢晓雨",
-      "dept": "行政部",
+      "empNo": "ZG022",
+      "name": "罗一",
+      "dept": "前端工程",
       "note": ""
     },
     {
-      "empNo": "EMP101",
-      "name": "薛桐",
-      "dept": "行政部",
+      "empNo": "ZG023",
+      "name": "陈砚",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP102",
-      "name": "闫妍",
-      "dept": "行政部",
+      "empNo": "ZG024",
+      "name": "林子昂",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP103",
-      "name": "杜衡",
-      "dept": "行政部",
+      "empNo": "ZG025",
+      "name": "赵启",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP104",
-      "name": "陶然",
-      "dept": "供应链部",
+      "empNo": "ZG026",
+      "name": "黄启明",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP105",
-      "name": "戚明",
-      "dept": "供应链部",
+      "empNo": "ZG027",
+      "name": "周衍",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP106",
-      "name": "谢云鹏",
-      "dept": "供应链部",
+      "empNo": "ZG028",
+      "name": "吴虑",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP107",
-      "name": "喻川",
-      "dept": "供应链部",
+      "empNo": "ZG029",
+      "name": "徐行",
+      "dept": "后端工程",
       "note": ""
     },
     {
-      "empNo": "EMP108",
-      "name": "章海宁",
-      "dept": "供应链部",
+      "empNo": "ZG030",
+      "name": "孙竞",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG031",
+      "name": "胡北",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG032",
+      "name": "朱鹤",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG033",
+      "name": "高源",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG034",
+      "name": "林川",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG035",
+      "name": "何慕",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG036",
+      "name": "郭桥",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG037",
+      "name": "马啸",
+      "dept": "后端工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG038",
+      "name": "沈知微",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG039",
+      "name": "陆离",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG040",
+      "name": "孟繁星",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG041",
+      "name": "秦朗",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG042",
+      "name": "尤佳",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG043",
+      "name": "许墨",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG044",
+      "name": "萧寒",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG045",
+      "name": "邱实",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG046",
+      "name": "阮清",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG047",
+      "name": "侯宇",
+      "dept": "算法工程",
+      "note": ""
+    },
+    {
+      "empNo": "ZG048",
+      "name": "江照",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG049",
+      "name": "夏栀",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG050",
+      "name": "郑好",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG051",
+      "name": "王也",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG052",
+      "name": "冯时",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG053",
+      "name": "褚亮",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG054",
+      "name": "卫蓝",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG055",
+      "name": "蒋木",
+      "dept": "数据平台",
+      "note": ""
+    },
+    {
+      "empNo": "ZG056",
+      "name": "梁月",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG057",
+      "name": "宋晚",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG058",
+      "name": "唐可",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG059",
+      "name": "许知了",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG060",
+      "name": "韩青",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG061",
+      "name": "沈星河",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG062",
+      "name": "罗衣",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG063",
+      "name": "谢宁",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG064",
+      "name": "邹然",
+      "dept": "市场品牌",
+      "note": ""
+    },
+    {
+      "empNo": "ZG065",
+      "name": "陈闯",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG066",
+      "name": "赵乾",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG067",
+      "name": "钱多多",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG068",
+      "name": "孙可",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG069",
+      "name": "李昂",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG070",
+      "name": "周牧",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG071",
+      "name": "吴迪",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG072",
+      "name": "郑北",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG073",
+      "name": "王拓",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG074",
+      "name": "冯远",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG075",
+      "name": "褚辰",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG076",
+      "name": "卫来",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG077",
+      "name": "蒋南",
+      "dept": "销售增长",
+      "note": ""
+    },
+    {
+      "empNo": "ZG078",
+      "name": "林小满",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG079",
+      "name": "周子谦",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG080",
+      "name": "许安",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG081",
+      "name": "陈果",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG082",
+      "name": "宋宁",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG083",
+      "name": "韩冬",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG084",
+      "name": "顾言",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG085",
+      "name": "叶青",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG086",
+      "name": "魏然",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG087",
+      "name": "蒋雨",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG088",
+      "name": "沈佳",
+      "dept": "客户成功",
+      "note": ""
+    },
+    {
+      "empNo": "ZG089",
+      "name": "江晚",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG090",
+      "name": "苏慢",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG091",
+      "name": "唐糖",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG092",
+      "name": "陆可",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG093",
+      "name": "白桃",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG094",
+      "name": "夏木",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG095",
+      "name": "周末",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG096",
+      "name": "许多",
+      "dept": "内容运营",
+      "note": ""
+    },
+    {
+      "empNo": "ZG097",
+      "name": "温晴",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG098",
+      "name": "何欢",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG099",
+      "name": "罗莎",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG100",
+      "name": "陈曦",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG101",
+      "name": "许愿",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG102",
+      "name": "安宁",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG103",
+      "name": "田园",
+      "dept": "人力行政",
+      "note": ""
+    },
+    {
+      "empNo": "ZG104",
+      "name": "钱宁",
+      "dept": "财务法务",
+      "note": ""
+    },
+    {
+      "empNo": "ZG105",
+      "name": "孙慎",
+      "dept": "财务法务",
+      "note": ""
+    },
+    {
+      "empNo": "ZG106",
+      "name": "李清",
+      "dept": "财务法务",
+      "note": ""
+    },
+    {
+      "empNo": "ZG107",
+      "name": "周正",
+      "dept": "财务法务",
+      "note": ""
+    },
+    {
+      "empNo": "ZG108",
+      "name": "吴桐",
+      "dept": "财务法务",
       "note": ""
     }
   ],
   "prizes": [
     {
       "level": "特等奖",
-      "name": "MacBook Pro 14英寸 M4 16+512GB",
+      "name": "Apple MacBook Air 13 英寸 M4 16GB+256GB",
       "qty": 1,
       "perRound": 1,
-      "weight": 1,
-      "image": "assets/prizes/special-macbook-m4.jpg",
-      "desc": "办公剪片都顺手，开年添件好装备"
+      "rate": 1.5,
+      "image": "assets/prizes/zero-macbook-air-m4.jpg",
+      "desc": "轻薄长续航，约7999元"
     },
     {
       "level": "一等奖",
-      "name": "iPhone 17 Pro 256GB",
-      "qty": 3,
+      "name": "Apple iPhone 16 256GB",
+      "qty": 2,
       "perRound": 1,
-      "weight": 3,
-      "image": "assets/prizes/first-iphone17pro.jpg",
-      "desc": "新机随手拍，记下新年的热闹"
+      "rate": 3.1,
+      "image": "assets/prizes/zero-iphone16.jpg",
+      "desc": "流畅好拍，约6999元"
     },
     {
       "level": "二等奖",
-      "name": "戴森 Supersonic HD16 吹风机",
-      "qty": 6,
-      "perRound": 3,
-      "weight": 8,
-      "image": "assets/prizes/second-dyson-hd16.jpg",
-      "desc": "吹干快，日常打理更省事"
+      "name": "Apple iPad Air 11 英寸 M3 128GB Wi-Fi",
+      "qty": 4,
+      "perRound": 2,
+      "rate": 6.2,
+      "image": "assets/prizes/zero-ipad-air-m3.jpg",
+      "desc": "大屏好办公，约4799元"
     },
     {
       "level": "三等奖",
-      "name": "AirPods 4 主动降噪版",
-      "qty": 12,
-      "perRound": 4,
-      "weight": 16,
-      "image": "assets/prizes/third-airpods4.jpg",
-      "desc": "通勤听歌、开视频会都好用"
+      "name": "戴森 Dyson Supersonic Nural HD16 吹风机",
+      "qty": 6,
+      "perRound": 3,
+      "rate": 9.2,
+      "image": "assets/prizes/zero-dyson-hd16.jpg",
+      "desc": "温控护发，约3999元"
     },
     {
       "level": "幸运奖",
-      "name": "JBL GO4 便携蓝牙音箱",
-      "qty": 20,
+      "name": "Apple AirPods 4 主动降噪版",
+      "qty": 10,
       "perRound": 5,
-      "weight": 28,
-      "image": "assets/prizes/lucky-jbl-go4.jpg",
-      "desc": "小巧便携，走到哪儿都有音乐"
+      "rate": 15.4,
+      "image": "assets/prizes/zero-airpods4.jpg",
+      "desc": "降噪通勤，约1399元"
+    },
+    {
+      "level": "周末出逃奖",
+      "name": "富士 instax mini 12 拍立得相机",
+      "qty": 12,
+      "perRound": 6,
+      "rate": 18.5,
+      "image": "assets/prizes/zero-instax-mini12.jpg",
+      "desc": "即拍即得，约699元"
     },
     {
       "level": "阳光奖",
-      "name": "小米自带线充电宝 10000mAh",
-      "qty": 40,
+      "name": "小米手环 9 NFC 版",
+      "qty": 30,
       "perRound": 10,
-      "weight": 44,
-      "image": "assets/prizes/sunny-xiaomi-powerbank.jpg",
-      "desc": "自带充电线，出门少带一样"
+      "rate": 46.1,
+      "image": "assets/prizes/zero-band9.jpg",
+      "desc": "运动刷码，约299元"
     }
   ]
 };

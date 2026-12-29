@@ -4,8 +4,9 @@
  *
  * 用法：
  *   node tools/model/ask.mjs --prompt-file prompts/01-plan.md --out output/01-plan.txt
- * 可选：--system-file <path>  --temperature 0.8  --max-tokens 16000
+ * 可选：--system-file <path>  --temperature 0.8  --max-tokens 16000  --timeout-ms 1500000
  *
+ * 采用 SSE 流式读取，避免长推理时 HTTP 头等待超时。
  * Key 来源：环境变量 ARK_PLAN_KEY，或 ~/.doubao-seed-evolving.key（不要把 Key 写进仓库）。
  */
 import fs from 'node:fs';
@@ -47,6 +48,7 @@ const body = {
   messages,
   temperature: Number(arg('temperature', '0.8')),
   max_tokens: Number(arg('max-tokens', '16000')),
+  stream: true,
 };
 
 const started = Date.now();
@@ -57,21 +59,50 @@ const res = await fetch(`${BASE}/chat/completions`, {
     Authorization: `Bearer ${readKey()}`,
   },
   body: JSON.stringify(body),
-  signal: AbortSignal.timeout(300000),
+  signal: AbortSignal.timeout(Number(arg('timeout-ms', '1500000'))),
 });
 
-const text = await res.text();
 if (!res.ok) {
-  console.error(`HTTP ${res.status}: ${text.slice(0, 800)}`);
+  console.error(`HTTP ${res.status}: ${(await res.text()).slice(0, 800)}`);
   process.exit(1);
 }
-const data = JSON.parse(text);
-const content = data?.choices?.[0]?.message?.content ?? '';
+
+let content = '';
+let reasoningLen = 0;
+let rawTail = '';
+const decoder = new TextDecoder();
+let buf = '';
+try {
+  for await (const chunk of res.body) {
+    buf += decoder.decode(chunk, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const j = JSON.parse(payload);
+        rawTail = payload.slice(0, 400);
+        const choice = j.choices && j.choices[0];
+        const d = (choice && choice.delta) || {};
+        if (d.content) content += d.content;
+        if (d.reasoning_content) reasoningLen += d.reasoning_content.length;
+      } catch (e) { /* 忽略非 JSON 行 */ }
+    }
+  }
+} catch (e) {
+  console.error(`读取流中断（已收到 ${content.length} 字符）: ${e && e.message || e}`);
+  if (rawTail) console.error('最后一条: ' + rawTail);
+  process.exit(1);
+}
+
 if (!content) {
-  console.error('模型返回为空：' + text.slice(0, 500));
+  console.error('模型返回为空。最后一条数据: ' + rawTail);
   process.exit(1);
 }
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, content, 'utf8');
 const secs = ((Date.now() - started) / 1000).toFixed(1);
-console.log(`OK ${secs}s usage=${JSON.stringify(data.usage)} -> ${outFile} (${content.length} chars)`);
+console.log(`OK ${secs}s content=${content.length} chars reasoning=${reasoningLen} chars -> ${outFile}`);
